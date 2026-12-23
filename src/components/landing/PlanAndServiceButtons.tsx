@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShoppingCart } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { ServiceQuoteModal } from '@/components/shared/ServiceQuoteModal';
 import type { PlanCatalogItem, ServiceCatalogItem } from '@/data/catalog';
 
 export function AddPlanButton({ plan }: { plan: PlanCatalogItem }) {
@@ -33,27 +35,24 @@ export function AddPlanButton({ plan }: { plan: PlanCatalogItem }) {
   );
 }
 
-export function AddServiceButton({ service }: { service: ServiceCatalogItem }) {
-  const router = useRouter();
-  const { addCartService } = useApp();
+export function RequestQuoteButton({ service }: { service: ServiceCatalogItem }) {
+  const [open, setOpen] = useState(false);
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        addCartService({
-          id: service.id,
-          name: service.name,
-          description: service.shortDesc,
-          priceToman: service.basePriceToman,
-          timeline: service.timeline,
-        });
-        router.push('/cart');
-      }}
-      className="inline-flex items-center justify-center gap-1.5 w-full mt-auto px-3 py-2 rounded-xl border border-border bg-surface hover:border-primary text-[12px] font-bold text-primary transition-colors cursor-pointer"
-    >
-      <ShoppingCart className="w-3.5 h-3.5" />
-      <span>افزودن به سبد خرید</span>
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center justify-center gap-1.5 w-full mt-auto px-3 py-2.5 rounded-xl bg-primary-soft hover:bg-primary text-on-primary-soft hover:text-on-primary text-[12px] font-bold transition-colors cursor-pointer"
+      >
+        <ClipboardList className="w-3.5 h-3.5" />
+        <span>دریافت مظنه و ثبت سفارش</span>
+      </button>
+      <ServiceQuoteModal
+        open={open}
+        onClose={() => setOpen(false)}
+        initialServiceId={service.id}
+      />
+    </>
   );
 }

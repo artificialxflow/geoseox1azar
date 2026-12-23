@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   Play,
   Plus,
@@ -15,16 +14,23 @@ import {
   Copy,
   Globe,
   Code2,
-  ShoppingCart,
   Info,
+  FolderDown,
+  Download,
+  ClipboardCheck,
+  CheckCircle2,
+  CalendarClock,
+  Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
+import { ServiceQuoteModal } from '@/components/shared/ServiceQuoteModal';
+import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import { SERVICE_CATALOG } from '@/data/catalog';
-import type { PublishChannelId, QueueItem, QueueStatus } from '@/types';
+import type { PublishCadence, PublishChannelId, QueueItem, QueueStatus } from '@/types';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 import { formatNumber, formatToman, toPersianDigits } from '@/utils/format';
 
@@ -36,11 +42,34 @@ const DIRECT_CHANNEL_IDS = new Set<PublishChannelId>([
   'rubika',
 ]);
 
+type DeliveryTab = 'wordpress' | 'custom-api' | 'manual-download';
+
+const CADENCE_OPTIONS: Array<{ value: PublishCadence; label: string; desc: string }> = [
+  { value: 'daily', label: 'روزانه', desc: 'انتشار یک مطلب در هر روز' },
+  { value: 'every-other-day', label: 'یک روز در میان', desc: 'تعادل مناسب برای رشد مستمر' },
+  { value: 'weekly', label: 'هفتگی', desc: 'یک مقاله جامع در هفته' },
+  { value: 'custom-date', label: 'تاریخ دلخواه شمسی', desc: 'انتخاب دستی روز انتشار' },
+];
+
+function triggerJsonDownload(filename: string, payload: unknown) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export default function PublishingPage() {
-  const router = useRouter();
   const {
     state,
     updatePublishSettings,
+    updateStudioDoc,
     toggleChannelConnection,
     addQueueItem,
     updateQueueItem,
@@ -48,12 +77,16 @@ export default function PublishingPage() {
     runQueueNow,
     retryQueueItem,
     saveQueueFeedback,
-    addCartService,
     notify,
   } = useApp();
 
   const settings = state.publishSettings;
+  const activeProject = state.projects[state.activeProjectId];
   const apiService = SERVICE_CATALOG.find((s) => s.id === 'svc-api');
+
+  const [deliveryTab, setDeliveryTab] = useState<DeliveryTab>(
+    settings.connectionType === 'custom-api' ? 'custom-api' : 'wordpress'
+  );
   const [endpointUrl, setEndpointUrl] = useState(settings.endpointUrl);
   const [wpUsername, setWpUsername] = useState(settings.wpUsername || 'admin_geoseox');
   const [wpAppPasswordHint, setWpAppPasswordHint] = useState(
@@ -61,6 +94,15 @@ export default function PublishingPage() {
   );
   const [apiKeyHint, setApiKeyHint] = useState(settings.apiKeyHint || 'gsx_live_••••_92f4');
   const [statusFilter, setStatusFilter] = useState<'all' | QueueStatus>('all');
+  const [quoteOpen, setQuoteOpen] = useState(false);
+
+  // Step 2: Schedule & test publish state
+  const [scheduleDate, setScheduleDate] = useState(() =>
+    formatJalaliKey(getTodayJalaliTehran())
+  );
+  const [scheduleTime, setScheduleTime] = useState(settings.scheduleSlots[0] || '14:00');
+  const [testResult, setTestResult] = useState<string | null>(null);
+  const publishCadence = state.studioDoc.publishCadence || 'daily';
 
   // Queue Add/Edit Modal
   const [queueModalOpen, setQueueModalOpen] = useState(false);
@@ -83,15 +125,194 @@ export default function PublishingPage() {
     return state.queue.filter((item) => statusFilter === 'all' || item.status === statusFilter);
   }, [state.queue, statusFilter]);
 
-  const timelineSlots = useMemo(() => {
-    const slots = settings.scheduleSlots.length > 0 ? settings.scheduleSlots : ['09:00', '14:00', '20:00'];
-    return slots.map((slot) => ({
-      slot,
-      items: state.queue.filter((q) => q.scheduledTime === slot),
-    }));
-  }, [settings.scheduleSlots, state.queue]);
+  const totalClusterArticles = useMemo(
+    () => state.folders.reduce((sum, f) => sum + f.items.length, 0),
+    [state.folders]
+  );
 
-  const isEmpty = filteredQueue.length === 0;
+  const channelCaptionPreview = useMemo(() => {
+    const doc = state.studioDoc;
+    return [
+      `📌 ${doc.title}`,
+      '',
+      doc.directAnswer.trim() || doc.metaDescription,
+      '',
+      `🔗 مطالعه کامل در ${activeProject.domain}/blog/${doc.slug || 'article'}`,
+      `#${activeProject.name.replace(/\s+/g, '_')} #سئو #هوش_مصنوعی`,
+    ].join('\n');
+  }, [state.studioDoc, activeProject.domain, activeProject.name]);
+
+  const samplePayloadObj = {
+    title: state.studioDoc.title,
+    slug: state.studioDoc.slug,
+    content_markdown: state.studioDoc.markdownBody.slice(0, 180) + '...',
+    direct_answer: state.studioDoc.directAnswer,
+    featured_image: `https://${activeProject.domain}/uploads/${state.studioDoc.coverFilename}`,
+    inline_images: (state.studioDoc.inlineImages ?? []).map((img, i) => ({
+      section: img.sectionTitle,
+      filename: `inline-${i + 1}.svg`,
+      prompt: img.prompt,
+    })),
+    seo_meta: {
+      meta_title: state.studioDoc.metaTitle,
+      meta_description: state.studioDoc.metaDescription,
+      schema_enabled: state.studioDoc.hasSchema,
+    },
+  };
+
+  const samplePayload = JSON.stringify(samplePayloadObj, null, 2);
+
+  const handleDownloadOpenApiSpec = () => {
+    const spec = {
+      openapi: '3.1.0',
+      info: {
+        title: 'GeoSEOx Content Delivery API',
+        version: '1.0.0',
+        description: 'استاندارد دریافت خودکار مقاله، تصویر شاخص، تصاویر داخلی و متادیتای سئو و GEO',
+      },
+      servers: [{ url: endpointUrl || `https://${activeProject.domain}/api/geoseox` }],
+      paths: {
+        '/publish': {
+          post: {
+            summary: 'دریافت مقاله و تصاویر تولیدشده از جئوسئوایکس',
+            security: [{ BearerAuth: [] }],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['title', 'content_markdown', 'seo_meta'],
+                    properties: {
+                      title: { type: 'string' },
+                      slug: { type: 'string' },
+                      content_markdown: { type: 'string' },
+                      direct_answer: { type: 'string' },
+                      featured_image: { type: 'string' },
+                      inline_images: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            section: { type: 'string' },
+                            filename: { type: 'string' },
+                            prompt: { type: 'string' },
+                          },
+                        },
+                      },
+                      seo_meta: {
+                        type: 'object',
+                        properties: {
+                          meta_title: { type: 'string' },
+                          meta_description: { type: 'string' },
+                          schema_enabled: { type: 'boolean' },
+                        },
+                      },
+                    },
+                  },
+                  example: samplePayloadObj,
+                },
+              },
+            },
+            responses: {
+              '200': { description: 'مقاله با موفقیت دریافت و ذخیره شد' },
+            },
+          },
+        },
+      },
+      components: {
+        securitySchemes: {
+          BearerAuth: { type: 'http', scheme: 'bearer' },
+        },
+      },
+    };
+    triggerJsonDownload(`geoseox-api-spec-${activeProject.shortCode}.json`, spec);
+    notify('فایل استاندارد API (OpenAPI JSON) دانلود شد.', 'success');
+  };
+
+  const handleDownloadClusterPackage = () => {
+    const pkg = {
+      packageName: `GeoSEOx-Clustered-Package-${activeProject.shortCode}`,
+      exportedAtJalali: formatJalaliKey(getTodayJalaliTehran()),
+      project: {
+        name: activeProject.name,
+        domain: activeProject.domain,
+        siteType: activeProject.siteType,
+      },
+      folders: state.folders.map((folder) => ({
+        folderName: folder.title,
+        parentCategory: folder.parentCategory,
+        summary: folder.summary,
+        researchSource: folder.researchSource ?? 'perplexity',
+        articles: folder.items.map((item) => ({
+          title: item.title,
+          type: item.type === 'pillar' ? 'صفحه اصلی موضوعی' : 'مقاله زیرمجموعه',
+          status: item.status,
+          researchSource: item.researchSource ?? folder.researchSource ?? 'perplexity',
+          files: {
+            article_text: `${item.id}.md`,
+            featured_image: `${item.id}-cover.svg`,
+            inline_images: (item.promptPack?.inlineImagePrompts ?? []).map(
+              (_, idx) => `${item.id}-inline-${idx + 1}.svg`
+            ),
+            seo_meta: `${item.id}-seo.json`,
+          },
+          seoMeta: {
+            metaTitle: item.promptPack?.metaTitle || item.title,
+            metaDescription: item.promptPack?.metaDescription || folder.summary,
+            slug: item.promptPack?.slug || item.id,
+            directAnswer: item.promptPack?.directAnswer || '',
+            schemaEnabled: item.promptPack?.schemaEnabled ?? true,
+          },
+          prompts: item.promptPack ?? null,
+        })),
+      })),
+      latestStudioArticle: {
+        title: state.studioDoc.title,
+        slug: state.studioDoc.slug,
+        directAnswer: state.studioDoc.directAnswer,
+        markdownBody: state.studioDoc.markdownBody,
+        coverFilename: state.studioDoc.coverFilename,
+        inlineImagesCount: (state.studioDoc.inlineImages ?? []).length,
+        metaTitle: state.studioDoc.metaTitle,
+        metaDescription: state.studioDoc.metaDescription,
+      },
+    };
+    triggerJsonDownload(`geoseox-clustered-content-${activeProject.shortCode}.json`, pkg);
+    notify('پکیج خوشه‌بندی‌شده محتوا و تصاویر دانلود شد.', 'success');
+  };
+
+  const handleSaveConnection = (e: React.FormEvent) => {
+    e.preventDefault();
+    updatePublishSettings({
+      connectionType: deliveryTab === 'custom-api' ? 'custom-api' : 'wordpress',
+      endpointUrl: endpointUrl.trim() || settings.endpointUrl,
+      wpUsername: wpUsername.trim() || settings.wpUsername,
+      wpAppPasswordHint: wpAppPasswordHint.trim() || settings.wpAppPasswordHint,
+      apiKeyHint: apiKeyHint.trim() || settings.apiKeyHint,
+    });
+  };
+
+  const handleTestPublish = () => {
+    const dest =
+      deliveryTab === 'wordpress'
+        ? 'وردپرس و ووکامرس'
+        : deliveryTab === 'custom-api'
+          ? 'سایت اختصاصی (API)'
+          : 'بسته دانلود خوشه‌بندی‌شده';
+    const msg = `اتصال با «${dest}» با موفقیت بررسی شد و یک پیش‌نویس تستی برای «${state.studioDoc.title}» آماده ارسال است.`;
+    setTestResult(msg);
+    notify('انتشار تستی با موفقیت شبیه‌سازی شد.', 'success');
+  };
+
+  const handleCopyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(`${label} در حافظه کپی شد.`, 'success');
+    } catch {
+      notify('امکان کپی خودکار نبود؛ متن را به‌صورت دستی کپی کنید.', 'info');
+    }
+  };
 
   const openAddQueue = (defaultTime = '14:00') => {
     setEditingQueue(null);
@@ -142,50 +363,6 @@ export default function PublishingPage() {
     setQueueModalOpen(false);
   };
 
-  const handleSaveConnection = (e: React.FormEvent) => {
-    e.preventDefault();
-    updatePublishSettings({
-      endpointUrl: endpointUrl.trim() || settings.endpointUrl,
-      wpUsername: wpUsername.trim() || settings.wpUsername,
-      wpAppPasswordHint: wpAppPasswordHint.trim() || settings.wpAppPasswordHint,
-      apiKeyHint: apiKeyHint.trim() || settings.apiKeyHint,
-    });
-  };
-
-  const samplePayload = JSON.stringify(
-    {
-      title: state.studioDoc.title,
-      content: state.studioDoc.markdownBody.slice(0, 120) + '...',
-      cover_image: `https://${state.projects[state.activeProjectId].domain}/uploads/${state.studioDoc.coverFilename}`,
-      meta_title: state.studioDoc.metaTitle,
-      meta_description: state.studioDoc.metaDescription,
-      llms_summary: state.studioDoc.directAnswer,
-    },
-    null,
-    2
-  );
-
-  const handleOrderCustomApi = () => {
-    if (!apiService) return;
-    addCartService({
-      id: apiService.id,
-      name: apiService.name,
-      description: apiService.shortDesc,
-      priceToman: apiService.basePriceToman,
-      timeline: apiService.timeline,
-    });
-    router.push('/cart');
-  };
-
-  const handleCopyPayload = async () => {
-    try {
-      await navigator.clipboard.writeText(samplePayload);
-      notify('نمونه ساختار JSON در حافظه کپی شد.', 'success');
-    } catch {
-      notify('امکان کپی خودکار نبود؛ متن نمونه را انتخاب و کپی کنید.', 'info');
-    }
-  };
-
   const statusText = (status: QueueStatus) => {
     if (status === 'published') return 'منتشرشده';
     if (status === 'sending') return 'در حال ارسال';
@@ -195,149 +372,48 @@ export default function PublishingPage() {
 
   return (
     <AppShell
-      title="اتصال سایت، صف انتشار و کانال‌های ایرانی"
-      stepText="گام ۶"
-      subtitle="برنامه هفتگی به وقت تهران و تفکیک کانال‌های ارسال مستقیم و بسته آماده کپی"
-      headerAction={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openAddQueue()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium text-text-primary cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4 text-primary" />
-            <span>زمان‌بندی جدید</span>
-          </button>
-          <button
-            type="button"
-            onClick={runQueueNow}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold cursor-pointer whitespace-nowrap"
-          >
-            <Play className="w-4 h-4" />
-            <span>ارسال الان موارد آماده</span>
-          </button>
-        </div>
-      }
+      title="معرفی سایت، تحویل محتوا و زمان‌بندی انتشار"
+      subtitle="ابتدا روش تحویل محتوا به سایت خود را مشخص کنید، سپس تست اتصال و برنامه انتشار را تنظیم نمایید"
     >
-      {/* Weekly / Daily Slot Timeline */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-bold text-[16px] text-text-primary flex items-center gap-2">
-              <Clock className="w-4 h-4 text-primary" />
-              <span>خط زمانی و نوبت‌های ارسال روزانه</span>
-            </h2>
-            <p className="text-[12px] text-text-secondary mt-0.5">
-              نوبت‌های ثابت روزانه به وقت تهران — روی «افزودن» هر نوبت کلیک کنید.
-            </p>
-          </div>
-          <span className="text-[12px] font-bold text-on-geo-teal-soft">
-            {settings.autoPublishActive ? 'انتشار خودکار فعال' : 'حالت دستی'}
-          </span>
-        </div>
+      {/* Unified Stepper */}
+      <WizardStepper currentStep={5} />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {timelineSlots.map(({ slot, items }) => (
-            <div
-              key={slot}
-              className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-3"
-            >
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border">
-                <div className="flex flex-col">
-                  <span className="font-bold text-[17px] text-primary tabular-nums">
-                    ساعت {toPersianDigits(slot)}
-                  </span>
-                  <span className="text-[11px] text-text-muted">به وقت تهران</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openAddQueue(slot)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border hover:border-primary text-[11px] font-bold text-primary cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>افزودن</span>
-                </button>
-              </div>
-
-              {items.length === 0 ? (
-                <p className="text-[12px] text-text-muted py-3 text-center">
-                  این نوبت فعلاً خالی است.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {items.map((item) => {
-                    const isDirect = DIRECT_CHANNEL_IDS.has(item.channelId);
-                    return (
-                      <div
-                        key={item.id}
-                        className="p-3 rounded-xl bg-surface border border-border flex flex-col gap-1"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className={isDirect ? 'text-on-geo-teal-soft font-bold' : 'text-violet font-bold'}>
-                            {isDirect ? 'ارسال مستقیم' : 'بسته آماده کپی'}
-                          </span>
-                          <span
-                            className={
-                              item.status === 'published'
-                                ? 'text-on-geo-teal-soft'
-                                : item.status === 'failed'
-                                  ? 'text-error font-bold'
-                                  : 'text-text-muted'
-                            }
-                          >
-                            {statusText(item.status)}
-                          </span>
-                        </div>
-                        <p className="font-bold text-[13px] text-text-primary leading-snug line-clamp-2">
-                          {item.title}
-                        </p>
-                        <p className="text-[11px] text-text-secondary tabular-nums">
-                          {item.platform} · {formatJalaliDisplay(item.scheduledDateJalali)}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Dual Mode Site Connection Settings */}
-      <form
-        onSubmit={handleSaveConnection}
-        className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5"
-      >
+      {/* STEP 1 FIRST: Site Intro & Delivery Method (3 Clear Tabs) */}
+      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-bold text-[16px] text-text-primary">تنظیمات اتصال سایت شما</h2>
+            <p className="text-[11px] font-bold text-primary">بخش اول · پیش از زمان‌بندی</p>
+            <h2 className="font-bold text-[18px] text-text-primary mt-0.5">
+              معرفی سایت و انتخاب روش تحویل محتوا
+            </h2>
             <p className="text-[12px] text-text-secondary mt-0.5">
-              یکی از دو روش «وردپرس و ووکامرس» یا «سایت اختصاصی (رابط API)» را انتخاب کنید.
+              یکی از ۳ روش تحویل مستقیم به وردپرس، اتصال API اختصاصی یا دانلود خوشه‌بندی‌شده را انتخاب کنید.
             </p>
           </div>
           <label className="inline-flex items-center gap-2 text-[13px] text-text-primary cursor-pointer">
             <input
               type="checkbox"
               checked={settings.autoPublishActive}
-              onChange={(e) =>
-                updatePublishSettings({ autoPublishActive: e.target.checked })
-              }
+              onChange={(e) => updatePublishSettings({ autoPublishActive: e.target.checked })}
               className="w-4 h-4 accent-geo-teal"
             />
             <span>انتشار خودکار فعال باشد</span>
           </label>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="tablist" aria-label="حالت اتصال سایت">
+        {/* 3 Delivery Method Tabs */}
+        <div
+          className="grid grid-cols-1 md:grid-cols-3 gap-3"
+          role="tablist"
+          aria-label="روش تحویل محتوا"
+        >
           <button
             type="button"
             role="tab"
-            aria-selected={settings.connectionType === 'wordpress'}
-            onClick={() => updatePublishSettings({ connectionType: 'wordpress' })}
-            className={`p-3.5 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
-              settings.connectionType === 'wordpress'
+            aria-selected={deliveryTab === 'wordpress'}
+            onClick={() => setDeliveryTab('wordpress')}
+            className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+              deliveryTab === 'wordpress'
                 ? 'bg-primary-soft border-primary'
                 : 'bg-canvas border-border hover:border-border-strong'
             }`}
@@ -345,7 +421,7 @@ export default function PublishingPage() {
             <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
               <Globe className="w-5 h-5 text-primary" />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-bold text-[14px] text-text-primary">وردپرس و ووکامرس</p>
               <p className="text-[11px] text-text-secondary mt-0.5">
                 اتصال سریع با رمز عبور اپلیکیشن
@@ -356,10 +432,10 @@ export default function PublishingPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={settings.connectionType === 'custom-api'}
-            onClick={() => updatePublishSettings({ connectionType: 'custom-api' })}
-            className={`p-3.5 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
-              settings.connectionType === 'custom-api'
+            aria-selected={deliveryTab === 'custom-api'}
+            onClick={() => setDeliveryTab('custom-api')}
+            className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+              deliveryTab === 'custom-api'
                 ? 'bg-geo-teal-soft/60 border-geo-teal'
                 : 'bg-canvas border-border hover:border-border-strong'
             }`}
@@ -367,18 +443,40 @@ export default function PublishingPage() {
             <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
               <Code2 className="w-5 h-5 text-geo-teal" />
             </span>
-            <div>
-              <p className="font-bold text-[14px] text-text-primary">سایت اختصاصی (رابط API)</p>
+            <div className="min-w-0">
+              <p className="font-bold text-[14px] text-text-primary">سایت اختصاصی (API)</p>
               <p className="text-[11px] text-text-secondary mt-0.5">
-                ارسال ساختاریافته JSON یا سفارش اتصال به تیم فنی
+                مشخصات استاندارد API یا سفارش اتصال
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={deliveryTab === 'manual-download'}
+            onClick={() => setDeliveryTab('manual-download')}
+            className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+              deliveryTab === 'manual-download'
+                ? 'bg-violet-soft/60 border-violet'
+                : 'bg-canvas border-border hover:border-border-strong'
+            }`}
+          >
+            <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+              <FolderDown className="w-5 h-5 text-violet" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-bold text-[14px] text-text-primary">دانلود خوشه‌بندی‌شده</p>
+              <p className="text-[11px] text-text-secondary mt-0.5">
+                بسته یکپارچه پوشه‌بندی‌شده برای ورود دستی
               </p>
             </div>
           </button>
         </div>
 
-        {/* Mode 1: WordPress & WooCommerce */}
-        {settings.connectionType === 'wordpress' ? (
-          <div className="flex flex-col gap-4">
+        {/* Tab 1: WordPress */}
+        {deliveryTab === 'wordpress' && (
+          <form onSubmit={handleSaveConnection} className="flex flex-col gap-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-text-primary">نشانی سایت وردپرسی</span>
@@ -419,9 +517,10 @@ export default function PublishingPage() {
             <div className="rounded-xl bg-primary-soft/40 border border-primary/20 p-3.5 flex items-start gap-2.5 text-[12px] text-text-secondary leading-relaxed">
               <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <p>
-                <strong className="text-text-primary">راهنمای سریع ساخت رمز عبور اپلیکیشن:</strong>{' '}
-                در پیشخوان وردپرس به مسیر «کاربران ← شناسنامه شما ← رمزهای عبور اپلیکیشن» بروید، نام{' '}
-                <strong className="text-text-primary">GeoSEOx</strong> را وارد کنید و رمز ساخته شده را اینجا قرار دهید.
+                <strong className="text-text-primary">راهنمای کوتاه:</strong> در پیشخوان وردپرس به
+                مسیر «کاربران ← شناسنامه شما ← رمزهای عبور اپلیکیشن» بروید، نام{' '}
+                <strong className="text-text-primary">GeoSEOx</strong> را وارد کنید و رمز ساخته شده را
+                در فیلد بالا قرار دهید.
               </p>
             </div>
             <div className="flex justify-end">
@@ -433,10 +532,12 @@ export default function PublishingPage() {
                 <span>ذخیره تنظیمات وردپرس</span>
               </button>
             </div>
-          </div>
-        ) : (
-          /* Mode 2: Custom Site API */
-          <div className="flex flex-col gap-4">
+          </form>
+        )}
+
+        {/* Tab 2: Custom API */}
+        {deliveryTab === 'custom-api' && (
+          <form onSubmit={handleSaveConnection} className="flex flex-col gap-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-text-primary">
@@ -456,7 +557,7 @@ export default function PublishingPage() {
                   کلید امنیتی اتصال (Security Key)
                 </span>
                 <input
-                  type="text"
+                  type="password"
                   dir="ltr"
                   value={apiKeyHint}
                   onChange={(e) => setApiKeyHint(e.target.value)}
@@ -466,19 +567,29 @@ export default function PublishingPage() {
               </label>
             </div>
 
-            <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12px] font-bold text-text-primary">
-                  نمونه بسته داده ارسالی (JSON)
+                  ساختار استاندارد دریافت مقاله، تصویر شاخص، تصاویر داخلی و متای سئو
                 </span>
-                <button
-                  type="button"
-                  onClick={handleCopyPayload}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface text-[11px] font-bold text-text-secondary hover:text-primary cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>کپی نمونه</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadOpenApiSpec}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-geo-teal text-on-geo-teal text-[11px] font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>دانلود استاندارد API (JSON)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(samplePayload, 'نمونه ساختار JSON')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[11px] font-bold text-text-secondary hover:text-primary cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>کپی نمونه</span>
+                  </button>
+                </div>
               </div>
               <pre
                 dir="ltr"
@@ -488,26 +599,30 @@ export default function PublishingPage() {
               </pre>
             </div>
 
-            {/* Prominent Done-For-You Custom API Card */}
+            {/* Done-For-You Quote Inquiry Card (NEVER goes to cart) */}
             <div className="rounded-2xl bg-gradient-to-l from-primary-soft via-surface to-geo-teal-soft/45 border border-primary/30 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="min-w-0">
                 <h3 className="font-bold text-[15px] text-text-primary">
-                  ساخت اتصال اختصاصی توسط تیم ما
+                  ثبت سفارش پیاده‌سازی اتصال اختصاصی توسط تیم ما
                 </h3>
                 <p className="text-[12px] text-text-secondary mt-1 leading-relaxed">
-                  اگر تیم فنی ندارید، اتصال امن سایت اختصاصی یا فروشگاه شما را ظرف ۱۰ روز کاری به‌صورت کامل پیاده‌سازی و تست می‌کنیم.
+                  اگر تیم فنی ندارید، اتصال امن سایت اختصاصی یا فروشگاه شما را با تست کامل و مستندات
+                  دقیق پیاده‌سازی می‌کنیم. ابتدا استعلام قیمت ثبت کنید تا مظنه نهایی اعلام شود.
                 </p>
-                <p className="text-[13px] font-bold text-primary mt-2 tabular-nums">
-                  برآورد هزینه: {formatToman(apiService?.basePriceToman ?? 18000000)}
-                </p>
+                {apiService && (
+                  <p className="text-[12px] font-bold text-primary mt-2 tabular-nums">
+                    بازه تخمینی: {formatToman(apiService.basePriceToman)} تا{' '}
+                    {formatToman(apiService.maxPriceToman)} · زمان اجرا: {apiService.timeline}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
-                onClick={handleOrderCustomApi}
+                onClick={() => setQuoteOpen(true)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[13px] font-bold shrink-0 cursor-pointer whitespace-nowrap"
               >
-                <ShoppingCart className="w-4 h-4" />
-                <span>افزودن به سبد خرید و سفارش</span>
+                <ClipboardCheck className="w-4 h-4" />
+                <span>ثبت سفارش پیاده‌سازی اتصال اختصاصی توسط تیم ما</span>
               </button>
             </div>
 
@@ -520,18 +635,197 @@ export default function PublishingPage() {
                 <span>ذخیره تنظیمات API</span>
               </button>
             </div>
+          </form>
+        )}
+
+        {/* Tab 3: Clustered Manual Download */}
+        {deliveryTab === 'manual-download' && (
+          <div className="flex flex-col gap-4">
+            <div className="rounded-2xl bg-violet-soft/35 border border-violet/30 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-col gap-1.5">
+                <h3 className="font-bold text-[16px] text-text-primary flex items-center gap-2">
+                  <FolderDown className="w-5 h-5 text-violet" />
+                  <span>بسته یکپارچه و پوشه‌بندی‌شده برای آپلود دستی</span>
+                </h3>
+                <p className="text-[13px] text-text-secondary leading-relaxed max-w-2xl">
+                  تمام پوشه‌های موضوعی، متن مقالات، ارجاع تصویر شاخص، تصاویر داخل صفحه، تنظیمات سئو و
+                  پاسخ کوتاه هوش مصنوعی در یک فایل پکیج مرتب‌شده آماده دانلود است تا به‌سادگی در هر
+                  سیستم مدیریت محتوا وارد کنید.
+                </p>
+                <p className="text-[12px] font-bold text-text-primary tabular-nums pt-1">
+                  شامل {formatNumber(state.folders.length)} پوشه موضوعی ·{' '}
+                  {formatNumber(totalClusterArticles)} عنوان مقاله · آخرین پیش‌نویس استودیو
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleDownloadClusterPackage}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="w-4 h-4" />
+                <span>دانلود فایل پکیج خوشه‌بندی‌شده</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {state.folders.map((folder) => (
+                <div
+                  key={folder.id}
+                  className="p-3.5 rounded-xl bg-canvas border border-border flex flex-col gap-1.5"
+                >
+                  <p className="font-bold text-[13px] text-text-primary truncate">{folder.title}</p>
+                  <p className="text-[11px] text-text-secondary tabular-nums">
+                    {formatNumber(folder.items.length)} مقاله + فایل‌های متای سئو و تصویر
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
-      </form>
+      </section>
 
-      {/* Iranian Channels with Direct vs Copy Package separation */}
+      {/* STEP 2 AFTER STEP 1: Scheduling & Test Publish */}
+      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+          <div>
+            <p className="text-[11px] font-bold text-on-geo-teal-soft">
+              بخش دوم · پس از مشخص‌کردن روش تحویل
+            </p>
+            <h2 className="font-bold text-[18px] text-text-primary mt-0.5 flex items-center gap-2">
+              <CalendarClock className="w-5 h-5 text-primary" />
+              <span>زمان‌بندی و انتشار</span>
+            </h2>
+            <p className="text-[12px] text-text-secondary mt-0.5">
+              ابتدا اتصال را تست کنید و سپس ریتم انتشار خودکار را به وقت تهران تنظیم نمایید.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTestPublish}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold cursor-pointer whitespace-nowrap"
+            >
+              <Play className="w-4 h-4" />
+              <span>انتشار تستی هم‌اکنون</span>
+            </button>
+            <button
+              type="button"
+              onClick={runQueueNow}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-border bg-canvas hover:border-primary text-[12px] font-bold text-text-primary cursor-pointer whitespace-nowrap"
+            >
+              <Send className="w-3.5 h-3.5 text-primary" />
+              <span>ارسال موارد آماده صف</span>
+            </button>
+          </div>
+        </div>
+
+        {testResult && (
+          <div className="rounded-xl bg-geo-teal-soft/50 border border-geo-teal/35 p-3.5 flex items-start gap-2.5 text-[13px] text-on-geo-teal-soft font-medium">
+            <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+            <span>{testResult}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Simple Cadence Form */}
+          <div className="lg:col-span-7 flex flex-col gap-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {CADENCE_OPTIONS.map((opt) => {
+                const active = publishCadence === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => updateStudioDoc({ publishCadence: opt.value })}
+                    className={`p-3 rounded-xl border text-right transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-primary-soft border-primary'
+                        : 'bg-canvas border-border hover:border-border-strong'
+                    }`}
+                  >
+                    <p
+                      className={`text-[13px] font-bold ${
+                        active ? 'text-primary' : 'text-text-primary'
+                      }`}
+                    >
+                      {opt.label}
+                    </p>
+                    <p className="text-[11px] text-text-secondary mt-0.5">{opt.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {publishCadence === 'custom-date' && (
+              <JalaliDatePicker
+                label="تاریخ انتشار دلخواه (شمسی)"
+                value={scheduleDate}
+                onChange={setScheduleDate}
+              />
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <label className="flex flex-col gap-1 flex-1">
+                <span className="text-[12px] font-bold text-text-primary">
+                  ساعت ارسال (به وقت تهران)
+                </span>
+                <select
+                  value={scheduleTime}
+                  onChange={(e) => setScheduleTime(e.target.value)}
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] tabular-nums text-text-primary focus:border-primary focus:outline-none"
+                >
+                  {settings.scheduleSlots.map((slot) => (
+                    <option key={slot} value={slot}>
+                      ساعت {toPersianDigits(slot)} به وقت تهران
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => openAddQueue(scheduleTime)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>افزودن به صف زمان‌بندی</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Ready Caption Prompt / Preview for Iranian Channels */}
+          <div className="lg:col-span-5 rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-3 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-[13px] text-text-primary flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <span>کپشن آماده کانال‌های ایرانی</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => handleCopyText(channelCaptionPreview, 'کپشن آماده کانال')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-soft text-primary text-[11px] font-bold cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>کپی کپشن</span>
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap text-[12px] leading-relaxed text-text-secondary bg-surface border border-border rounded-xl p-3 font-sans">
+              {channelCaptionPreview}
+            </pre>
+            <p className="text-[11px] text-text-muted">
+              مناسب ارسال در بله، ایتا، روبیکا، اینستاگرام و کانال‌های فروشگاهی.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Iranian Channels */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
         <div>
           <h2 className="font-bold text-[16px] text-text-primary">
             کانال‌های فروشگاهی و پیام‌رسان‌های ایرانی
           </h2>
           <p className="text-[12px] text-text-secondary mt-0.5">
-            کانال‌ها به دو گروه «ارسال مستقیم» و «بسته آماده کپی» تفکیک شده‌اند.
+            تفکیک کانال‌های ارسال مستقیم و بسته آماده کپی.
           </p>
         </div>
 
@@ -593,8 +887,9 @@ export default function PublishingPage() {
       {/* Queue List */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="font-bold text-[16px] text-text-primary">
-            صف انتشار و بازخورد ({formatNumber(filteredQueue.length)} مورد)
+          <h2 className="font-bold text-[16px] text-text-primary flex items-center gap-2">
+            <Clock className="w-4 h-4 text-primary" />
+            <span>صف انتشار و بازخورد ({formatNumber(filteredQueue.length)} مورد)</span>
           </h2>
           <select
             value={statusFilter}
@@ -610,7 +905,7 @@ export default function PublishingPage() {
           </select>
         </div>
 
-        {isEmpty ? (
+        {filteredQueue.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center">
             <p className="text-[14px] text-text-secondary">موردی در صف انتشار با این وضعیت نیست.</p>
           </div>
@@ -701,6 +996,19 @@ export default function PublishingPage() {
         )}
       </section>
 
+      <WizardBottomBar
+        prevHref="/studio"
+        nextHref="/dashboard"
+        nextLabel="پایان و بازگشت به داشبورد"
+      />
+
+      {/* Quote Inquiry Modal for Custom API Integration */}
+      <ServiceQuoteModal
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        initialServiceId="svc-api"
+      />
+
       {/* Add / Edit Queue Modal */}
       <Modal
         open={queueModalOpen}
@@ -719,7 +1027,6 @@ export default function PublishingPage() {
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[14px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-text-primary">کانال مقصد</span>
@@ -752,13 +1059,11 @@ export default function PublishingPage() {
               </select>
             </label>
           </div>
-
           <JalaliDatePicker
             label="تاریخ انتشار (شمسی)"
             value={queueForm.scheduledDateJalali}
             onChange={(val) => setQueueForm({ ...queueForm, scheduledDateJalali: val })}
           />
-
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-text-primary">یادداشت</span>
             <input
@@ -768,7 +1073,6 @@ export default function PublishingPage() {
               className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
-
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <button
               type="button"
@@ -808,7 +1112,7 @@ export default function PublishingPage() {
             required
             value={feedbackText}
             onChange={(e) => setFeedbackText(e.target.value)}
-            placeholder="مثلاً: نرخ کلیک از کانال بله مناسب بود؛ پیشنهاد می‌شود عکس جدول مقایسه اضافه شود."
+            placeholder="مثلاً: نرخ کلیک از کانال بله مناسب بود؛ پیشنهاد می‌شود تصویر مقایسه اضافه شود."
             className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
           />
           <div className="flex justify-end gap-2 pt-2 border-t border-border">

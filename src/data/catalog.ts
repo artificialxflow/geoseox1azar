@@ -82,8 +82,10 @@ export interface ServiceCatalogItem {
   name: string;
   shortDesc: string;
   basePriceToman: number;
+  maxPriceToman: number;
   timeline: string;
   iconKey: 'globe' | 'crm' | 'automation' | 'design' | 'video' | 'api';
+  requirements: string[];
 }
 
 export const SERVICE_CATALOG: ServiceCatalogItem[] = [
@@ -92,47 +94,89 @@ export const SERVICE_CATALOG: ServiceCatalogItem[] = [
     name: 'طراحی سایت و فروشگاه اختصاصی + سئو کامل',
     shortDesc: 'طراحی سریع و واکنش‌گرا با معماری آماده برای گوگل، هوش مصنوعی و فروشگاه‌های ایرانی.',
     basePriceToman: 95000000,
+    maxPriceToman: 180000000,
     timeline: 'استاندارد (۴ هفته)',
     iconKey: 'globe',
+    requirements: [
+      'فروشگاه اینترنتی با درگاه پرداخت',
+      'بهینه‌سازی سرعت و موبایل (Core Web Vitals)',
+      'ساختار آماده برای هوش مصنوعی و llms.txt',
+      'اتصال به ترب، باسلام یا دیجی‌کالا',
+    ],
   },
   {
     id: 'svc-crm',
     name: 'سیستم یکپارچه مدیریت مشتریان و فروش (CRM/ERP)',
     shortDesc: 'پنل یکپارچه برای پیگیری مشتریان، قیف فروش، انبار، فاکتورها و گزارش‌های مدیریتی.',
     basePriceToman: 78000000,
+    maxPriceToman: 145000000,
     timeline: 'منعطف (۶ تا ۸ هفته)',
     iconKey: 'crm',
+    requirements: [
+      'مدیریت سرنخ و تاریخچه تماس مشتریان',
+      'صدور پیش‌فاکتور و پیگیری پرداخت‌ها',
+      'گزارش‌های مدیریتی و عملکرد تیم فروش',
+      'اتصال به سایت یا پیامک‌رسان',
+    ],
   },
   {
     id: 'svc-automation',
     name: 'اتوماسیون فرآیندها و اتصال کانال‌های فروش',
     shortDesc: 'خودکارسازی پاسخ‌گویی، همگام‌سازی ترب، باسلام، دیجی‌کالا، دیوار و پیام‌رسان‌ها.',
     basePriceToman: 60000000,
+    maxPriceToman: 110000000,
     timeline: 'استاندارد (۳ هفته)',
     iconKey: 'automation',
+    requirements: [
+      'انتشار خودکار در بله، ایتا و روبیکا',
+      'همگام‌سازی موجودی و قیمت فروشگاه‌ها',
+      'ارسال گزارش روزانه به مدیر مجموعه',
+      'اتصال فرم‌های سفارش به پنل پیگیری',
+    ],
   },
   {
     id: 'svc-design',
     name: 'طراحی گرافیک و هویت بصری برند',
     shortDesc: 'طراحی قالب پست اینستاگرام، بنر فروشگاه، کاور مقالات و راهنمای بصری یکدست.',
     basePriceToman: 24000000,
+    maxPriceToman: 48000000,
     timeline: 'فوری (۲ هفته)',
     iconKey: 'design',
+    requirements: [
+      'کاور اختصاصی مقالات و دسته‌بندی‌ها',
+      'قالب آماده پست و استوری اینستاگرام',
+      'بنرهای تبلیغاتی فروشگاه',
+      'راهنمای رنگ و تایپوگرافی برند',
+    ],
   },
   {
     id: 'svc-video',
     name: 'تولید ویدیو و انیمیشن هوش مصنوعی',
     shortDesc: 'ساخت تیزر معرفی محصول، موشن‌گرافیک کوتاه و ریلز حرفه‌ای برای کمپین‌های فروش.',
     basePriceToman: 32000000,
+    maxPriceToman: 65000000,
     timeline: 'فوری (۲ هفته)',
     iconKey: 'video',
+    requirements: [
+      'تیزر کوتاه معرفی محصول (۳۰ تا ۶۰ ثانیه)',
+      'زیرنویس فارسی و گویندگی طبیعی',
+      'فرمت عمودی مخصوص ریلز و روبیکا',
+      'تولید ۵ ویدیوی کمپینی در یک بسته',
+    ],
   },
   {
     id: 'svc-api',
     name: 'ساخت اتصال اختصاصی API توسط تیم فنی',
     shortDesc: 'پیاده‌سازی کامل درگاه دریافت و انتشار خودکار روی سایت یا فروشگاه اختصاصی شما.',
     basePriceToman: 18000000,
+    maxPriceToman: 35000000,
     timeline: 'سریع (۱۰ روز کاری)',
     iconKey: 'api',
+    requirements: [
+      'طراحی Endpoint امن دریافت مقاله و متا',
+      'آپلود خودکار تصویر شاخص و تصاویر داخلی',
+      'تست انتشار واقعی و مستندسازی فنی',
+      'پشتیبانی ۳۰ روزه پس از راه‌اندازی',
+    ],
   },
 ];

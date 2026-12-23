@@ -4,19 +4,17 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   ShoppingCart,
-  Trash2,
   CheckCircle2,
   ArrowLeft,
   CreditCard,
-  Plus,
   Layers,
-  Wrench,
+  ClipboardList,
 } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { useApp } from '@/context/AppContext';
-import { SUBSCRIPTION_PLANS, SERVICE_CATALOG } from '@/data/catalog';
+import { SUBSCRIPTION_PLANS } from '@/data/catalog';
 import type { ServiceOrder } from '@/types';
 import { formatToman, formatNumber } from '@/utils/format';
 import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
@@ -25,13 +23,11 @@ export default function CartPage() {
   const {
     state,
     setCartPlan,
-    addCartService,
-    removeCartService,
     checkoutCart,
   } = useApp();
 
   const activeProject = state.projects[state.activeProjectId];
-  const { plan, services } = state.cart;
+  const { plan } = state.cart;
 
   const [brandName, setBrandName] = useState(activeProject.name);
   const [siteUrl, setSiteUrl] = useState(`https://${activeProject.domain}`);
@@ -44,9 +40,8 @@ export default function CartPage() {
   const [receipt, setReceipt] = useState<ServiceOrder | null>(null);
 
   const planTotal = plan?.monthlyPriceToman ?? 0;
-  const servicesTotal = services.reduce((sum, s) => sum + s.priceToman, 0);
-  const grandTotal = planTotal + servicesTotal;
-  const hasItems = Boolean(plan || services.length > 0);
+  const grandTotal = planTotal;
+  const hasItems = Boolean(plan);
 
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,15 +72,15 @@ export default function CartPage() {
               <span>سبد خرید و پیش‌فاکتور</span>
             </h1>
             <p className="text-[13px] text-text-secondary mt-1">
-              می‌توانید یک پلن اشتراک ماهانه به‌همراه چند خدمت اختصاصی را در یک پیش‌فاکتور ثبت کنید.
+              سبد خرید ویژه انتخاب و فعال‌سازی پلن‌های اشتراک آماده جئوسئوایکس است.
             </p>
           </div>
           <Link
             href="/services"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[13px] font-medium text-text-primary"
           >
-            <Plus className="w-4 h-4 text-primary" />
-            <span>افزودن خدمت اختصاصی</span>
+            <ClipboardList className="w-4 h-4 text-primary" />
+            <span>استعلام قیمت خدمات اختصاصی</span>
           </Link>
         </div>
 
@@ -173,38 +168,20 @@ export default function CartPage() {
 
               <div className="flex flex-col gap-3">
                 <h3 className="font-bold text-[15px] text-text-primary flex items-center gap-2">
-                  <Wrench className="w-4 h-4 text-geo-teal" />
-                  <span>افزودن سریع خدمت اختصاصی</span>
+                  <ClipboardList className="w-4 h-4 text-geo-teal" />
+                  <span>نیاز به خدمات اختصاصی پروژه‌ای دارید؟</span>
                 </h3>
-                <div className="grid grid-cols-1 gap-2.5">
-                  {SERVICE_CATALOG.slice(0, 4).map((svc) => (
-                    <div
-                      key={svc.id}
-                      className="p-3.5 rounded-2xl border border-border bg-canvas flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-[13px] text-text-primary truncate">{svc.name}</p>
-                        <p className="text-[12px] text-text-secondary tabular-nums">
-                          {formatToman(svc.basePriceToman)} · {svc.timeline}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          addCartService({
-                            id: svc.id,
-                            name: svc.name,
-                            description: svc.shortDesc,
-                            priceToman: svc.basePriceToman,
-                            timeline: svc.timeline,
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-[12px] font-bold shrink-0 cursor-pointer"
-                      >
-                        افزودن
-                      </button>
-                    </div>
-                  ))}
+                <div className="rounded-2xl bg-primary-soft/45 border border-primary/20 p-5 flex flex-col gap-3">
+                  <p className="text-[13px] text-text-secondary leading-relaxed">
+                    طراحی سایت و فروشگاه، CRM/ERP، اتوماسیون، گرافیک، ویدیوی هوش مصنوعی و اتصال API اختصاصی از طریق ویزارد ۳ مرحله‌ای استعلام قیمت ثبت می‌شوند.
+                  </p>
+                  <Link
+                    href="/services"
+                    className="self-start inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold"
+                  >
+                    <ClipboardList className="w-4 h-4" />
+                    <span>دریافت مظنه و ثبت سفارش</span>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -272,52 +249,15 @@ export default function CartPage() {
                 )}
               </section>
 
-              {/* Services Slot */}
-              <section className="bg-surface border border-border rounded-2xl p-5 card-elevated flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
-                  <h2 className="font-bold text-[16px] text-text-primary flex items-center gap-2">
-                    <Wrench className="w-4 h-4 text-geo-teal" />
-                    <span>خدمات اختصاصی ({formatNumber(services.length)} مورد)</span>
-                  </h2>
-                  <Link href="/services" className="text-[12px] text-primary font-medium hover:underline">
-                    + افزودن خدمت دیگر
-                  </Link>
-                </div>
-
-                {services.length === 0 ? (
-                  <p className="text-[13px] text-text-secondary py-2">
-                    خدمت اختصاصی به سبد اضافه نشده است. در صورت نیاز می‌توانید از صفحه خدمات اضافه
-                    کنید.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2.5">
-                    {services.map((svc) => (
-                      <div
-                        key={svc.id}
-                        className="p-4 rounded-xl bg-canvas border border-border flex items-start justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-bold text-[14px] text-text-primary">{svc.name}</p>
-                          <p className="text-[12px] text-text-secondary mt-0.5 leading-relaxed">
-                            {svc.description}
-                          </p>
-                          <p className="text-[12px] font-bold text-primary tabular-nums mt-1">
-                            {formatToman(svc.priceToman)} · {svc.timeline}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeCartService(svc.id)}
-                          aria-label={`حذف ${svc.name}`}
-                          className="p-2 rounded-lg border border-border bg-surface text-error hover:bg-error-soft shrink-0 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+              {/* Info Banner linking custom services to quote wizard */}
+              <div className="rounded-2xl bg-geo-teal-soft/45 border border-geo-teal/25 p-4 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+                <span className="text-text-primary">
+                  برای سفارش پروژه‌های اختصاصی (سایت، CRM، اتوماسیون یا اتصال API) از فرم استعلام قیمت استفاده کنید.
+                </span>
+                <Link href="/services" className="font-bold text-on-geo-teal-soft hover:underline whitespace-nowrap">
+                  مشاهده خدمات اختصاصی
+                </Link>
+              </div>
 
               {/* Brand & Contact Confirmation */}
               <section className="bg-surface border border-border rounded-2xl p-5 card-elevated flex flex-col gap-4">
@@ -398,15 +338,9 @@ export default function CartPage() {
 
               <div className="flex flex-col gap-3 text-[13px]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-secondary">جمع اشتراک ماهانه</span>
+                  <span className="text-text-secondary">اشتراک ماهانه انتخاب‌شده</span>
                   <span className="font-medium text-text-primary tabular-nums">
                     {formatToman(planTotal)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-secondary">جمع خدمات اختصاصی</span>
-                  <span className="font-medium text-text-primary tabular-nums">
-                    {formatToman(servicesTotal)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">

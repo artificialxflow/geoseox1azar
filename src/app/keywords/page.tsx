@@ -1,14 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
   Plus,
   Search,
   RefreshCw,
   Pencil,
   Trash2,
-  ArrowLeft,
   Upload,
   Sparkles,
   ListPlus,
@@ -16,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { useApp } from '@/context/AppContext';
@@ -259,28 +258,20 @@ export default function KeywordsPage() {
   return (
     <AppShell
       title="کلیدواژه‌ها و سرچ کنسول گوگل"
-      stepText="گام ۳"
+      stepText="مرحله ۲ از ۵"
       subtitle={`آخرین همگام‌سازی: ${state.lastSyncTime}`}
       headerAction={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={syncSearchConsole}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium text-text-primary cursor-pointer whitespace-nowrap"
-          >
-            <RefreshCw className="w-4 h-4 text-geo-teal" />
-            <span>همگام‌سازی</span>
-          </button>
-          <Link
-            href="/clusters"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold whitespace-nowrap"
-          >
-            <span>گام ۴: درخت موضوعی</span>
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={syncSearchConsole}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium text-text-primary cursor-pointer whitespace-nowrap"
+        >
+          <RefreshCw className="w-4 h-4 text-geo-teal" />
+          <span>همگام‌سازی</span>
+        </button>
       }
     >
+      <WizardStepper currentStep={2} />
       {/* Unified Add Keywords Menu */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -747,6 +738,12 @@ export default function KeywordsPage() {
           </>
         )}
       </section>
+
+      <WizardBottomBar
+        prevHref="/setup"
+        nextHref="/clusters"
+        nextLabel="ذخیره و ادامه به گام بعد"
+      />
 
       <Modal
         open={modalOpen}

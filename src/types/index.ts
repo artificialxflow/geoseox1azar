@@ -64,6 +64,21 @@ export type CoverageLevel = 'strong' | 'medium' | 'warning';
 export type TopicItemType = 'pillar' | 'cluster';
 export type TopicItemStatus = 'published' | 'needs-content' | 'draft';
 
+export type ResearchSource = 'google' | 'perplexity';
+
+export interface TopicPromptPack {
+  articlePrompt: string;
+  featuredImagePrompt: string;
+  inlineImagePrompts: string[];
+  metaTitle: string;
+  metaDescription: string;
+  slug: string;
+  directAnswer: string;
+  schemaEnabled: boolean;
+  approved: boolean;
+  updatedAtText?: string;
+}
+
 export interface TopicItem {
   id: string;
   type: TopicItemType;
@@ -71,6 +86,8 @@ export interface TopicItem {
   status: TopicItemStatus;
   targetUrl?: string;
   coverImage?: string;
+  researchSource?: ResearchSource;
+  promptPack?: TopicPromptPack;
 }
 
 export interface TopicFolder {
@@ -83,6 +100,7 @@ export interface TopicFolder {
   pagesCount: number;
   summary: string;
   coverImage?: string;
+  researchSource?: ResearchSource;
   items: TopicItem[];
 }
 
@@ -103,6 +121,13 @@ export interface StudioLink {
 export type WordRangeOption = '800' | '1200-1500' | '2200+' | 'custom';
 export type PublishCadence = 'daily' | 'every-other-day' | 'weekly' | 'custom-date';
 
+export interface StudioInlineImage {
+  id: string;
+  sectionTitle: string;
+  prompt: string;
+  imageUrl: string;
+}
+
 export interface StudioDocument {
   id: string;
   title: string;
@@ -115,6 +140,17 @@ export interface StudioDocument {
   coverImage: string;
   coverFilename: string;
   imagePrompt: string;
+  articlePrompt?: string;
+  inlineImagePrompts?: string[];
+  inlineImages?: StudioInlineImage[];
+  promptsApproved?: boolean;
+  researchSource?: ResearchSource;
+  generatedFlags?: {
+    article: boolean;
+    cover: boolean;
+    inlineImages: boolean;
+    seoLlms: boolean;
+  };
   targetWordRange: WordRangeOption;
   customWordCount: number;
   publishCadence: PublishCadence;
@@ -181,7 +217,14 @@ export interface PublishSettings {
   channels: ChannelConnection[];
 }
 
-export type OrderStatus = 'pending' | 'approved' | 'completed' | 'cancelled';
+export type OrderStatus =
+  | 'pending'
+  | 'quoted'
+  | 'customer_approved'
+  | 'in_progress'
+  | 'approved'
+  | 'completed'
+  | 'cancelled';
 
 export interface ServiceOrder {
   id: string;
@@ -190,8 +233,10 @@ export interface ServiceOrder {
   orderKind?: 'service' | 'plan' | 'bundle';
   planName?: SubscriptionPlan;
   basePriceToman: number;
+  proposedPriceToman?: number;
   budgetMinToman: number;
   budgetMaxToman: number;
+  selectedRequirements?: string[];
   timeline: string;
   dueDateJalali: string;
   brandName: string;
@@ -204,6 +249,7 @@ export interface ServiceOrder {
   deliveryLabel: string;
   createdAtJalali: string;
   adminNote?: string;
+  customerReplyNote?: string;
 }
 
 export type SubscriptionPlan = 'رایگان' | 'پایه' | 'حرفه‌ای' | 'آژانس';
@@ -271,6 +317,8 @@ export interface BlogSection {
   callout?: string;
 }
 
+export type BlogStatus = 'published' | 'draft';
+
 export interface BlogPost {
   slug: string;
   title: string;
@@ -282,7 +330,54 @@ export interface BlogPost {
   directAnswer: string;
   authorName: string;
   authorRole: string;
+  status?: BlogStatus;
   sections: BlogSection[];
+}
+
+export interface CrmInteraction {
+  id: string;
+  customerId?: string;
+  customerBrand: string;
+  channel: 'تماس تلفنی' | 'پیام‌رسان' | 'ایمیل' | 'جلسه آنلاین' | 'یادداشت داخلی';
+  summary: string;
+  authorName: string;
+  dateJalali: string;
+}
+
+export type InvoiceStatus = 'paid' | 'pending' | 'overdue';
+
+export interface AccountingInvoice {
+  id: string;
+  code: string;
+  customerBrand: string;
+  title: string;
+  amountToman: number;
+  issueDateJalali: string;
+  dueDateJalali: string;
+  status: InvoiceStatus;
+  paymentMethod?: string;
+}
+
+export interface AiProviderConfig {
+  id: string;
+  name: string;
+  label: string;
+  apiKey: string;
+  model: string;
+  baseUrl?: string;
+  isCustom?: boolean;
+}
+
+export type WebSearchEngineId = 'perplexity' | 'google_search';
+
+export interface AiSearchSettings {
+  providers: AiProviderConfig[];
+  defaultTextProviderId: string;
+  defaultImageProviderId: string;
+  defaultSearchEngine: WebSearchEngineId;
+  perplexityApiKey: string;
+  perplexityModel: string;
+  googleSearchNote: string;
 }
 
 export interface ActivityLog {
@@ -313,6 +408,10 @@ export interface AppState {
   orders: ServiceOrder[];
   customers: AdminCustomer[];
   team: TeamMember[];
+  crmInteractions: CrmInteraction[];
+  invoices: AccountingInvoice[];
+  blogPosts: BlogPost[];
+  aiSettings: AiSearchSettings;
   cart: CartState;
   activities: ActivityLog[];
 }

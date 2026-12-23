@@ -6,16 +6,28 @@ import { Search, ArrowLeft, BookOpenText } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SafeImage } from '@/components/shared/SafeImage';
-import { BLOG_CATEGORIES, BLOG_POSTS } from '@/data/blog';
+import { useApp } from '@/context/AppContext';
+import { BLOG_CATEGORIES } from '@/data/blog';
 import { toPersianDigits } from '@/utils/format';
 
 export default function BlogIndexPage() {
+  const { state } = useApp();
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('همه مقالات');
 
+  const publishedPosts = useMemo(
+    () => state.blogPosts.filter((p) => (p.status ?? 'published') === 'published'),
+    [state.blogPosts]
+  );
+
+  const categories = useMemo(() => {
+    const dynamicCats = publishedPosts.map((p) => p.category);
+    return Array.from(new Set([...BLOG_CATEGORIES, ...dynamicCats]));
+  }, [publishedPosts]);
+
   const filteredPosts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return BLOG_POSTS.filter((post) => {
+    return publishedPosts.filter((post) => {
       const matchCat =
         activeCategory === 'همه مقالات' || post.category === activeCategory;
       const matchQuery =
@@ -25,14 +37,13 @@ export default function BlogIndexPage() {
         post.category.toLowerCase().includes(q);
       return matchCat && matchQuery;
     });
-  }, [search, activeCategory]);
+  }, [publishedPosts, search, activeCategory]);
 
   return (
     <div className="bg-canvas text-text-primary min-h-dvh flex flex-col">
       <PublicHeader />
 
       <main className="flex-1">
-        {/* Hero Banner */}
         <section className="hero-mist border-b border-border/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 flex flex-col gap-5">
             <div className="max-w-2xl flex flex-col gap-3">
@@ -49,7 +60,6 @@ export default function BlogIndexPage() {
               </p>
             </div>
 
-            {/* Search & Category Controls */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
               <div className="relative w-full lg:w-80">
                 <Search className="w-4 h-4 text-text-muted absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -67,7 +77,7 @@ export default function BlogIndexPage() {
                 role="tablist"
                 aria-label="دسته‌بندی مقالات"
               >
-                {BLOG_CATEGORIES.map((cat) => {
+                {categories.map((cat) => {
                   const active = activeCategory === cat;
                   return (
                     <button
@@ -91,7 +101,6 @@ export default function BlogIndexPage() {
           </div>
         </section>
 
-        {/* Article Grid */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           {filteredPosts.length === 0 ? (
             <div className="bg-surface border border-dashed border-border-strong rounded-2xl p-10 text-center flex flex-col items-center gap-3">
@@ -132,7 +141,9 @@ export default function BlogIndexPage() {
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">{post.publishedJalali}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{toPersianDigits(post.readTimeMinutes)} دقیقه</span>
+                        <span className="tabular-nums">
+                          {toPersianDigits(post.readTimeMinutes)} دقیقه
+                        </span>
                       </div>
                       <Link href={`/blog/${post.slug}`}>
                         <h2 className="font-bold text-[17px] leading-snug text-text-primary group-hover:text-primary transition-colors">
@@ -159,7 +170,6 @@ export default function BlogIndexPage() {
             </div>
           )}
 
-          {/* CTA Band */}
           <div className="mt-14 rounded-3xl deep-indigo-band text-white p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="max-w-xl flex flex-col gap-2">
               <h2 className="font-bold text-[22px] sm:text-[26px] text-white">

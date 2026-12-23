@@ -22,7 +22,7 @@ import { PublicHeader } from '@/components/layout/PublicHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { BeforeAfterComparisonChart } from '@/components/shared/Charts';
-import { AddPlanButton, AddServiceButton } from '@/components/landing/PlanAndServiceButtons';
+import { AddPlanButton, RequestQuoteButton } from '@/components/landing/PlanAndServiceButtons';
 import { SUBSCRIPTION_PLANS, SERVICE_CATALOG } from '@/data/catalog';
 import { BLOG_POSTS } from '@/data/blog';
 import { formatToman, toPersianDigits } from '@/utils/format';
@@ -368,7 +368,7 @@ export default function LandingPage() {
                 </h2>
                 <p className="text-[14px] text-text-secondary mt-1">
                   طراحی سایت و فروشگاه، سیستم مدیریت مشتریان (CRM/ERP)، اتوماسیون، گرافیک، ویدیو و
-                  انیمیشن هوش مصنوعی — مستقیم به سبد خرید اضافه یا سفارش اختصاصی ثبت کنید.
+                  انیمیشن هوش مصنوعی — نیاز پروژه را ثبت کنید و مظنه دقیق دریافت نمایید.
                 </p>
               </div>
               <Link
@@ -376,7 +376,7 @@ export default function LandingPage() {
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-bold shadow-sm transition-colors whitespace-nowrap shrink-0"
               >
                 <ClipboardPlus className="w-5 h-5" />
-                <span>فرم سفارش اختصاصی</span>
+                <span>مشاهده همه خدمات</span>
               </Link>
             </div>
 
@@ -401,9 +401,9 @@ export default function LandingPage() {
                       {svc.shortDesc}
                     </p>
                     <p className="text-[13px] font-bold text-text-primary tabular-nums pt-1">
-                      شروع از {formatToman(svc.basePriceToman)}
+                      برآورد: {formatToman(svc.basePriceToman)} تا {formatToman(svc.maxPriceToman)}
                     </p>
-                    <AddServiceButton service={svc} />
+                    <RequestQuoteButton service={svc} />
                   </div>
                 );
               })}

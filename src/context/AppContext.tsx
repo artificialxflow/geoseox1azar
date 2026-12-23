@@ -3,17 +3,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { DEMO_ADMIN_USER, INITIAL_SEED_STATE } from '@/data/seed';
 import type {
+  AccountingInvoice,
   AdminCustomer,
+  AiSearchSettings,
   AppState,
   AuthUser,
+  BlogPost,
   BrandBook,
   CartPlanItem,
   CartServiceItem,
+  CrmInteraction,
   KeywordItem,
   ProjectId,
   PublishChannelId,
   PublishSettings,
   QueueItem,
+  ResearchSource,
   ServiceOrder,
   SiteType,
   StudioDocument,
@@ -21,6 +26,7 @@ import type {
   ToastMessage,
   TopicFolder,
   TopicItem,
+  TopicPromptPack,
 } from '@/types';
 import { formatJalaliKey, getCurrentTehranTimeText, getTodayJalaliTehran } from '@/utils/jalali';
 
@@ -75,7 +81,12 @@ export interface AppContextValue {
 
   // Studio (Step 5)
   updateStudioDoc: (patch: Partial<StudioDocument>) => void;
-  loadTopicIntoStudio: (title: string, folderPath?: string) => void;
+  loadTopicIntoStudio: (
+    title: string,
+    folderPath?: string,
+    promptPack?: TopicPromptPack,
+    researchSource?: ResearchSource
+  ) => void;
   saveStudioToQueue: (scheduledDateJalali?: string, scheduledTime?: string) => void;
   publishStudioNow: () => void;
 
@@ -89,7 +100,7 @@ export interface AppContextValue {
   retryQueueItem: (id: string) => void;
   saveQueueFeedback: (id: string, feedbackNote: string) => void;
 
-  // Cart & Checkout
+  // Cart & Checkout (subscription plans only)
   setCartPlan: (plan: CartPlanItem | null) => void;
   addCartService: (service: CartServiceItem) => void;
   removeCartService: (serviceId: string) => void;
@@ -123,6 +134,21 @@ export interface AppContextValue {
     patch: Partial<Omit<TeamMember, 'id'>>
   ) => { ok: boolean; error?: string };
   deleteTeamMember: (id: string) => { ok: boolean; error?: string };
+
+  // CRM Interactions & Accounting Invoices
+  addCrmInteraction: (item: Omit<CrmInteraction, 'id'>) => void;
+  deleteCrmInteraction: (id: string) => void;
+  addInvoice: (item: Omit<AccountingInvoice, 'id'>) => void;
+  updateInvoice: (id: string, patch: Partial<Omit<AccountingInvoice, 'id'>>) => void;
+  deleteInvoice: (id: string) => void;
+
+  // Dynamic Blog CRUD
+  addBlogPost: (post: BlogPost) => void;
+  updateBlogPost: (slug: string, patch: Partial<BlogPost>) => void;
+  deleteBlogPost: (slug: string) => void;
+
+  // AI & Search Settings
+  updateAiSettings: (patch: Partial<AiSearchSettings>) => void;
 }
 
 export const LAST_ADMIN_ERROR = 'حداقل یک مدیر کل فعال باید در سیستم باقی بماند.';
@@ -164,7 +190,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           },
           cart: {
             plan: parsed.cart?.plan ?? prev.cart.plan,
-            services: parsed.cart?.services ?? prev.cart.services,
+            // Shopping cart is strictly reserved for subscription plans
+            services: [],
+          },
+          crmInteractions: parsed.crmInteractions ?? prev.crmInteractions,
+          invoices: parsed.invoices ?? prev.invoices,
+          blogPosts:
+            parsed.blogPosts && parsed.blogPosts.length > 0
+              ? parsed.blogPosts
+              : prev.blogPosts,
+          aiSettings: {
+            ...prev.aiSettings,
+            ...(parsed.aiSettings ?? {}),
+            providers: parsed.aiSettings?.providers?.length
+              ? parsed.aiSettings.providers
+              : prev.aiSettings.providers,
           },
         }));
       }
@@ -504,7 +544,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loadTopicIntoStudio = useCallback(
-    (title: string, folderPath?: string) => {
+    (
+      title: string,
+      folderPath?: string,
+      promptPack?: TopicPromptPack,
+      researchSource?: ResearchSource
+    ) => {
       setState((prev) => ({
         ...prev,
         studioDoc: {
@@ -512,10 +557,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           id: makeId('doc'),
           title,
           folderPath: folderPath || prev.studioDoc.folderPath,
-          lastSavedText: 'بارگذاری‌شده از درخت موضوعی',
+          researchSource: researchSource ?? prev.studioDoc.researchSource ?? 'perplexity',
+          articlePrompt: promptPack?.articlePrompt ?? prev.studioDoc.articlePrompt,
+          imagePrompt: promptPack?.featuredImagePrompt ?? prev.studioDoc.imagePrompt,
+          inlineImagePrompts:
+            promptPack?.inlineImagePrompts ?? prev.studioDoc.inlineImagePrompts ?? [],
+          metaTitle: promptPack?.metaTitle || title,
+          metaDescription: promptPack?.metaDescription || prev.studioDoc.metaDescription,
+          slug: promptPack?.slug || prev.studioDoc.slug,
+          directAnswer: promptPack?.directAnswer || prev.studioDoc.directAnswer,
+          hasSchema: promptPack?.schemaEnabled ?? prev.studioDoc.hasSchema,
+          promptsApproved: promptPack?.approved ?? false,
+          generatedFlags: {
+            article: false,
+            cover: false,
+            inlineImages: false,
+            seoLlms: false,
+          },
+          inlineImages: [],
+          lastSavedText: promptPack?.approved
+            ? 'پرامپت‌های تأییدشده بارگذاری شد'
+            : 'بارگذاری‌شده از درخت موضوعی',
         },
       }));
-      notify(`موضوع «${title}» در استودیو بارگذاری شد.`, 'info');
+      notify(`موضوع و پرامپت‌های «${title}» در استودیو بارگذاری شد.`, 'info');
     },
     [notify]
   );
@@ -719,7 +784,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         id: makeId('ord'),
         code: `GSX-1405-${Math.floor(10 + Math.random() * 89)}`,
         status: 'pending',
-        deliveryLabel: 'در انتظار بررسی اولیه',
+        deliveryLabel: 'در انتظار بررسی و قیمت‌گذاری',
         createdAtJalali: todayKey,
       };
       setState((prev) => ({
@@ -1106,6 +1171,118 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [notify, pushActivity, state.activeProjectId, state.cart.plan, state.cart.services, state.orders.length, state.projects]
   );
 
+  // CRM Interactions CRUD
+  const addCrmInteraction = useCallback(
+    (item: Omit<CrmInteraction, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        crmInteractions: [{ ...item, id: makeId('crm') }, ...prev.crmInteractions],
+        activities: pushActivity(prev, `ثبت یادداشت پیگیری برای «${item.customerBrand}».`),
+      }));
+      notify('یادداشت پیگیری CRM با موفقیت ثبت شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const deleteCrmInteraction = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        crmInteractions: prev.crmInteractions.filter((x) => x.id !== id),
+      }));
+      notify('یادداشت پیگیری حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // Accounting Invoices CRUD
+  const addInvoice = useCallback(
+    (item: Omit<AccountingInvoice, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: [{ ...item, id: makeId('inv') }, ...prev.invoices],
+        activities: pushActivity(prev, `صدور فاکتور ${item.code} برای «${item.customerBrand}».`),
+      }));
+      notify('فاکتور جدید با موفقیت ثبت شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateInvoice = useCallback(
+    (id: string, patch: Partial<Omit<AccountingInvoice, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.map((inv) => (inv.id === id ? { ...inv, ...patch } : inv)),
+      }));
+      notify('وضعیت فاکتور به‌روزرسانی شد.');
+    },
+    [notify]
+  );
+
+  const deleteInvoice = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.filter((inv) => inv.id !== id),
+      }));
+      notify('فاکتور حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // Dynamic Blog CRUD
+  const addBlogPost = useCallback(
+    (post: BlogPost) => {
+      setState((prev) => {
+        const cleanSlug = post.slug.trim() || `post-${Date.now()}`;
+        const exists = prev.blogPosts.some((p) => p.slug === cleanSlug);
+        const finalSlug = exists ? `${cleanSlug}-${Math.floor(Math.random() * 90 + 10)}` : cleanSlug;
+        return {
+          ...prev,
+          blogPosts: [{ ...post, slug: finalSlug }, ...prev.blogPosts],
+          activities: pushActivity(prev, `انتشار مقاله جدید در وبلاگ: «${post.title}».`),
+        };
+      });
+      notify('مقاله جدید در وبلاگ ذخیره شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateBlogPost = useCallback(
+    (slug: string, patch: Partial<BlogPost>) => {
+      setState((prev) => ({
+        ...prev,
+        blogPosts: prev.blogPosts.map((p) => (p.slug === slug ? { ...p, ...patch } : p)),
+      }));
+      notify('مقاله وبلاگ به‌روزرسانی شد.');
+    },
+    [notify]
+  );
+
+  const deleteBlogPost = useCallback(
+    (slug: string) => {
+      setState((prev) => ({
+        ...prev,
+        blogPosts: prev.blogPosts.filter((p) => p.slug !== slug),
+      }));
+      notify('مقاله از وبلاگ حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // AI & Search Settings
+  const updateAiSettings = useCallback(
+    (patch: Partial<AiSearchSettings>) => {
+      setState((prev) => ({
+        ...prev,
+        aiSettings: { ...prev.aiSettings, ...patch },
+        activities: pushActivity(prev, 'به‌روزرسانی تنظیمات ارائه‌دهنده هوش مصنوعی و جست‌وجو.'),
+      }));
+      notify('تنظیمات هوش مصنوعی و موتور جست‌وجو ذخیره شد.');
+    },
+    [notify, pushActivity]
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       state,
@@ -1161,6 +1338,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTeamMember,
       updateTeamMember,
       deleteTeamMember,
+      addCrmInteraction,
+      deleteCrmInteraction,
+      addInvoice,
+      updateInvoice,
+      deleteInvoice,
+      addBlogPost,
+      updateBlogPost,
+      deleteBlogPost,
+      updateAiSettings,
     }),
     [
       state,
@@ -1216,6 +1402,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTeamMember,
       updateTeamMember,
       deleteTeamMember,
+      addCrmInteraction,
+      deleteCrmInteraction,
+      addInvoice,
+      updateInvoice,
+      deleteInvoice,
+      addBlogPost,
+      updateBlogPost,
+      deleteBlogPost,
+      updateAiSettings,
     ]
   );
 

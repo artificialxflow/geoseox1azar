@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Sparkles, Save, ArrowLeft, Loader2 } from 'lucide-react';
+import { Sparkles, Save, Loader2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type { BrandBook, SiteType } from '@/types';
 
@@ -107,18 +107,10 @@ export default function SetupPage() {
   return (
     <AppShell
       title="نوع سایت و کتابچه برند"
-      stepText="گام ۱ و ۲"
+      stepText="مرحله ۱ از ۵"
       subtitle="انتخاب ساده نوع سایت و تکمیل سریع کتابچه برند با کمک هوش مصنوعی"
-      headerAction={
-        <Link
-          href="/keywords"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-medium whitespace-nowrap"
-        >
-          <span>گام ۳: کلیدواژه‌ها</span>
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-      }
     >
+      <WizardStepper currentStep={1} />
       {/* Step 1: Clean Dropdown for Site Type */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -278,25 +270,25 @@ export default function SetupPage() {
           />
         </label>
 
-        {/* Bottom Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
+        {/* Save-only Action inside form */}
+        <div className="flex justify-end pt-3 border-t border-border">
           <button
             type="submit"
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary cursor-pointer"
           >
             <Save className="w-4 h-4 text-geo-teal" />
-            <span>ذخیره تغییرات</span>
-          </button>
-          <button
-            type="button"
-            onClick={(e) => handleSave(e, true)}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[14px] font-bold shadow-sm cursor-pointer"
-          >
-            <span>ذخیره و ادامه به گام بعد</span>
-            <ArrowLeft className="w-4 h-4" />
+            <span>ذخیره تغییرات کتابچه برند</span>
           </button>
         </div>
       </form>
+
+      <WizardBottomBar
+        onNext={() => {
+          updateBrandBook(form);
+          router.push('/keywords');
+        }}
+        nextLabel="ذخیره و ادامه به گام بعد"
+      />
     </AppShell>
   );
 }

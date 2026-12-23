@@ -1,4 +1,5 @@
 import type { AppState, AuthUser } from '@/types';
+import { BLOG_POSTS } from '@/data/blog';
 
 export const SEED_ASSETS = {
   avatarAli: '/images/avatar-ali.jpg',
@@ -172,6 +173,7 @@ export const INITIAL_SEED_STATE: AppState = {
       summary:
         'کاربران در سرچ کنسول گوگل بیشتر درباره «عمر باتری»، «وزن زیر ۱.۷ کیلوگرم» و «رم ۱۶ گیگابایت» جست‌وجو می‌کنند.',
       coverImage: SEED_ASSETS.laptopGuideCover,
+      researchSource: 'perplexity',
       items: [
         {
           id: 'it-1',
@@ -180,6 +182,26 @@ export const INITIAL_SEED_STATE: AppState = {
           status: 'published',
           targetUrl: '/blog/student-laptop-guide-1405',
           coverImage: SEED_ASSETS.laptopGuideCover,
+          researchSource: 'perplexity',
+          promptPack: {
+            articlePrompt:
+              'مقاله جامع و بی‌طرف درباره خرید لپ‌تاپ دانشجویی در سال ۱۴۰۵ بنویس. ساختار شامل پاسخ کوتاه در ابتدا، مقایسه بازه‌های قیمتی ۳۰ تا ۶۵ میلیون تومان، جدول مشخصات رم و باتری و بخش سؤالات متداول باشد. لحن صمیمی، دقیق و بدون اغراق تبلیغاتی.',
+            featuredImagePrompt:
+              'تصویر روشن و مینیمال از یک لپ‌تاپ سبک دانشجویی روی میز چوبی در نور طبیعی کنار دفتر یادداشت',
+            inlineImagePrompts: [
+              'اینفوگرافیک ساده مقایسه رم ۸، ۱۶ و ۳۲ گیگابایت برای رشته‌های مختلف دانشگاهی',
+              'مقایسه بصری وزن و شارژدهی لپ‌تاپ‌های اولترابوک و میان‌رده',
+            ],
+            metaTitle: 'راهنمای جامع خرید لپ‌تاپ دانشجویی ۱۴۰۵ | لپ‌تاپ‌مارکت',
+            metaDescription:
+              'قبل از خرید لپ‌تاپ دانشجویی، مقایسه دقیق وزن، باتری، رم و قیمت بهترین مدل‌های سال ۱۴۰۵ را بررسی کنید.',
+            slug: 'student-laptop-guide-1405',
+            directAnswer:
+              'برای بیشتر دانشجویان در سال ۱۴۰۵، لپ‌تاپ با رم ۱۶ گیگابایت، حافظه ۵۱۲ گیگابایت SSD، وزن زیر ۱.۷ کیلوگرم و شارژدهی حداقل ۷ ساعت بهترین تعادل بین قیمت و کارایی است.',
+            schemaEnabled: true,
+            approved: true,
+            updatedAtText: 'تأییدشده',
+          },
         },
         {
           id: 'it-2',
@@ -188,12 +210,50 @@ export const INITIAL_SEED_STATE: AppState = {
           status: 'published',
           targetUrl: '/blog/asus-vs-lenovo-students',
           coverImage: SEED_ASSETS.studioCoverRag,
+          researchSource: 'google',
+          promptPack: {
+            articlePrompt:
+              'دو سری پرفروش VivoBook ایسوس و IdeaPad لنوو را از نظر کیبورد، نمایشگر، خدمات پس از فروش و قابلیت ارتقا برای دانشجویان برنامه‌نویسی و مهندسی مقایسه کن.',
+            featuredImagePrompt:
+              'نمای نزدیک و تمیز از دو لپ‌تاپ مدرن کنار هم روی میز کار روشن با نمودار مقایسه ملایم',
+            inlineImagePrompts: [
+              'مقایسه کیفیت صفحه نمایش OLED در برابر IPS با مثال کاربردی',
+              'چک‌لیست انتخاب سریع بین ایسوس و لنوو بر اساس نوع رشته',
+            ],
+            metaTitle: 'مقایسه لپ‌تاپ ایسوس و لنوو برای دانشجویان | لپ‌تاپ‌مارکت',
+            metaDescription:
+              'مقایسه واقعی ایسوس VivoBook و لنوو IdeaPad از نظر نمایشگر، کیبورد، عمر باتری و قیمت.',
+            slug: 'asus-vs-lenovo-students',
+            directAnswer:
+              'لنوو IdeaPad Slim برای تایپ و ارتقای رم گزینه اقتصادی‌تری است؛ ایسوس VivoBook OLED نمایشگر دقیق‌تری برای طراحی و مطالعه طولانی دارد.',
+            schemaEnabled: true,
+            approved: true,
+            updatedAtText: 'تأییدشده',
+          },
         },
         {
           id: 'it-3',
           type: 'cluster',
           title: 'بهترین لپ‌تاپ برای رشته‌های مهندسی و برنامه‌نویسی',
           status: 'needs-content',
+          researchSource: 'perplexity',
+          promptPack: {
+            articlePrompt:
+              'راهنمای عملی خرید لپ‌تاپ برای دانشجویان نرم‌افزار، برق، مکانیک و معماری با دسته‌بندی بر اساس نیاز نرم‌افزاری (VS Code، Docker، AutoCAD، Revit).',
+            featuredImagePrompt:
+              'لپ‌تاپ مهندسی باز روی میز کار مدرن با محیط تمیز و نور روز ملایم',
+            inlineImagePrompts: [
+              'جدول تصویری حداقل سخت‌افزار برای برنامه‌نویسی و طراحی سه‌بعدی',
+            ],
+            metaTitle: 'بهترین لپ‌تاپ مهندسی و برنامه‌نویسی ۱۴۰۵ | لپ‌تاپ‌مارکت',
+            metaDescription:
+              'معرفی دقیق‌ترین معیارهای سخت‌افزاری و مدل‌های پیشنهادی برای دانشجویان فنی و مهندسی.',
+            slug: 'best-engineering-programming-laptop-1405',
+            directAnswer:
+              'برای برنامه‌نویسی و شبیه‌سازی مهندسی، پردازنده نسل ۱۲ یا جدیدتر، حداقل ۱۶ گیگابایت رم و صفحه‌نمایش مات ۱۵ یا ۱۶ اینچ اولویت اصلی است.',
+            schemaEnabled: true,
+            approved: false,
+          },
         },
       ],
     },
@@ -208,18 +268,39 @@ export const INITIAL_SEED_STATE: AppState = {
       summary:
         'تقاضای خرید لپ‌تاپ گیمینگ تا ۵۰ میلیون تومان بالاست، اما مقاله مقایسه کارت‌های گرافیک میان‌رده هنوز منتشر نشده است.',
       coverImage: SEED_ASSETS.studioCoverRag,
+      researchSource: 'perplexity',
       items: [
         {
           id: 'it-4',
           type: 'pillar',
           title: 'راهنمای انتخاب لپ‌تاپ گیمینگ تا ۵۰ میلیون تومان',
           status: 'needs-content',
+          researchSource: 'perplexity',
+          promptPack: {
+            articlePrompt:
+              'راهنمای خرید لپ‌تاپ گیمینگ اقتصادی تا سقف ۵۰ میلیون تومان با تمرکز بر کارت گرافیک RTX 3050 و سیستم خنک‌کننده و نرخ تازه‌سازی نمایشگر.',
+            featuredImagePrompt:
+              'تصویر مدرن و حرفه‌ای از لپ‌تاپ گیمینگ با طراحی ساده و نورپردازی ملایم روی میز تیره',
+            inlineImagePrompts: [
+              'مقایسه فریم‌ریت بازی‌های محبوب روی کارت گرافیک‌های میان‌رده',
+              'نمای ساده از مسیر جریان هوا در سیستم خنک‌کننده لپ‌تاپ',
+            ],
+            metaTitle: 'بهترین لپ‌تاپ گیمینگ تا ۵۰ میلیون تومان | لپ‌تاپ‌مارکت',
+            metaDescription:
+              'بررسی مهم‌ترین گزینه‌های خرید لپ‌تاپ گیمینگ اقتصادی و مقایسه واقعی قدرت گرافیک و خنک‌کنندگی.',
+            slug: 'gaming-laptop-under-50m',
+            directAnswer:
+              'در بازه تا ۵۰ میلیون تومان، لپ‌تاپ‌هایی با کارت گرافیک RTX 3050 یا RTX 4050، نمایشگر ۱۲۰ هرتز و دو فن خنک‌کننده بیشترین ارزش خرید را دارند.',
+            schemaEnabled: true,
+            approved: false,
+          },
         },
         {
           id: 'it-5',
           type: 'cluster',
           title: 'بررسی سیستم خنک‌کننده در لپ‌تاپ‌های گیمینگ محبوب',
           status: 'draft',
+          researchSource: 'google',
         },
       ],
     },
@@ -233,6 +314,7 @@ export const INITIAL_SEED_STATE: AppState = {
       pagesCount: 11,
       summary:
         'مقالات آموزشی این پوشه لینک داخلی مستقیمی به صفحه محصولات کیف، موس و کول‌پد فروشگاه ایجاد می‌کنند.',
+      researchSource: 'google',
       items: [
         {
           id: 'it-6',
@@ -241,6 +323,7 @@ export const INITIAL_SEED_STATE: AppState = {
           status: 'published',
           targetUrl: '/blog/laptop-backpack-guide',
           coverImage: SEED_ASSETS.laptopGuideCover,
+          researchSource: 'google',
         },
       ],
     },
@@ -260,6 +343,21 @@ export const INITIAL_SEED_STATE: AppState = {
     coverFilename: 'laptop-guide-cover.jpg',
     imagePrompt:
       'تصویر مینیمال و روشن از دو لپ‌تاپ مدرن ایسوس و لنوو روی میز کار دانشجویی با نور طبیعی و پس‌زمینه آرام',
+    articlePrompt:
+      'یک راهنمای مقایسه بی‌طرف بین ایسوس VivoBook و لنوو IdeaPad برای دانشجویان مهندسی و برنامه‌نویسی بنویس؛ شامل پاسخ کوتاه در ابتدا، معیارهای انتخاب، جدول مقایسه و جمع‌بندی بر اساس بودجه.',
+    inlineImagePrompts: [
+      'اینفوگرافیک مقایسه وزن، عمر باتری و قابلیت ارتقای رم در دو مدل',
+      'جدول تصویری راهنمای سریع انتخاب بر اساس رشته دانشگاهی',
+    ],
+    inlineImages: [],
+    promptsApproved: true,
+    researchSource: 'perplexity',
+    generatedFlags: {
+      article: true,
+      cover: true,
+      inlineImages: false,
+      seoLlms: true,
+    },
     targetWordRange: '1200-1500',
     customWordCount: 1350,
     publishCadence: 'daily',
@@ -471,8 +569,12 @@ export const INITIAL_SEED_STATE: AppState = {
       phone: '09123456789',
       email: 'ali@laptopmarket.ir',
       notes: 'بازطراحی صفحه اصلی فروشگاه و اتصال مستقیم به ووکامرس، ترب و اینستاگرام.',
+      selectedRequirements: [
+        'فروشگاه اینترنتی با درگاه پرداخت',
+        'ساختار آماده برای هوش مصنوعی و llms.txt',
+      ],
       status: 'pending',
-      deliveryLabel: 'در انتظار بررسی اولیه',
+      deliveryLabel: 'در انتظار بررسی و قیمت‌گذاری',
       createdAtJalali: '1405/10/02',
     },
     {
@@ -489,9 +591,11 @@ export const INITIAL_SEED_STATE: AppState = {
       phone: '09120001122',
       email: 'editor@techguide.ir',
       notes: 'ساخت پنل مدیریت مشتریان، ثبت سرنخ و پیگیری خودکار سفارش‌های تبلیغاتی.',
-      status: 'approved',
-      deliveryLabel: 'تحویل مرحله اول: ۱۵ بهمن',
+      proposedPriceToman: 98000000,
+      status: 'quoted',
+      deliveryLabel: 'قیمت‌گذاری شده — منتظر تأیید مشتری',
       createdAtJalali: '1405/09/25',
+      customerReplyNote: 'پیشنهاد فنی و برآورد مالی شامل ۶ هفته اجرا و آموزش تیم ارسال شد.',
     },
     {
       id: 'ord-3',
@@ -625,6 +729,116 @@ export const INITIAL_SEED_STATE: AppState = {
       adminNote: 'پاسخ‌گویی به تیکت‌ها و هماهنگی جلسات شروع به کار.',
     },
   ],
+  crmInteractions: [
+    {
+      id: 'crm-1',
+      customerId: 'cust-1',
+      customerBrand: 'فروشگاه لپ‌تاپ‌مارکت',
+      channel: 'جلسه آنلاین',
+      summary: 'بررسی نتایج رشد کلیک سرچ کنسول و برنامه‌ریزی ۱۵ مقاله جدید برای پوشه لپ‌تاپ دانشجویی.',
+      authorName: 'سارا رضایی',
+      dateJalali: '1405/10/02',
+    },
+    {
+      id: 'crm-2',
+      customerId: 'cust-2',
+      customerBrand: 'مجله راهنمای خرید فناوری',
+      channel: 'ایمیل',
+      summary: 'ارسال پیش‌فاکتور پروژه CRM و هماهنگی برای شروع فاز اول طراحی پایگاه مشتریان.',
+      authorName: 'نگار احمدی',
+      dateJalali: '1405/09/28',
+    },
+    {
+      id: 'crm-3',
+      customerId: 'cust-4',
+      customerBrand: 'گروه مهندسی مهر',
+      channel: 'تماس تلفنی',
+      summary: 'یادآوری سررسید تمدید اشتراک پایه و پیشنهاد ارتقا به پلن حرفه‌ای.',
+      authorName: 'نگار احمدی',
+      dateJalali: '1405/09/26',
+    },
+  ],
+  invoices: [
+    {
+      id: 'inv-1',
+      code: 'INV-1405-101',
+      customerBrand: 'فروشگاه لپ‌تاپ‌مارکت',
+      title: 'اشتراک ماهانه پلن حرفه‌ای (دی ۱۴۰۵)',
+      amountToman: 4500000,
+      issueDateJalali: '1405/10/01',
+      dueDateJalali: '1405/10/05',
+      status: 'paid',
+      paymentMethod: 'کارت‌به‌کارت بانکی',
+    },
+    {
+      id: 'inv-2',
+      code: 'INV-1405-102',
+      customerBrand: 'مجله راهنمای خرید فناوری',
+      title: 'اشتراک ماهانه پلن آژانس (دی ۱۴۰۵)',
+      amountToman: 11800000,
+      issueDateJalali: '1405/10/01',
+      dueDateJalali: '1405/10/10',
+      status: 'paid',
+      paymentMethod: 'واریز حساب حقوقی',
+    },
+    {
+      id: 'inv-3',
+      code: 'INV-1405-103',
+      customerBrand: 'گروه مهندسی مهر',
+      title: 'تمدید اشتراک پلن پایه',
+      amountToman: 1900000,
+      issueDateJalali: '1405/09/20',
+      dueDateJalali: '1405/09/30',
+      status: 'overdue',
+      paymentMethod: 'در انتظار واریز',
+    },
+    {
+      id: 'inv-4',
+      code: 'INV-1405-104',
+      customerBrand: 'فروشگاه آواکالا',
+      title: 'تسویه نهایی بسته ۵ ویدیوی هوش مصنوعی',
+      amountToman: 32000000,
+      issueDateJalali: '1405/09/15',
+      dueDateJalali: '1405/10/15',
+      status: 'pending',
+      paymentMethod: 'چک/انتقال بانکی',
+    },
+  ],
+  blogPosts: BLOG_POSTS.map((post) => ({ ...post, status: 'published' as const })),
+  aiSettings: {
+    providers: [
+      {
+        id: 'gapgpt',
+        name: 'GapGPT',
+        label: 'گپ‌جی‌پی‌تی (GapGPT)',
+        apiKey: '',
+        model: 'gpt-4o-mini',
+        baseUrl: 'https://api.gapgpt.app/v1',
+      },
+      {
+        id: 'avalai',
+        name: 'AvalAI',
+        label: 'اول‌ای‌آی (AvalAI)',
+        apiKey: '',
+        model: 'gpt-4.1-mini',
+        baseUrl: 'https://api.avalai.ir/v1',
+      },
+      {
+        id: 'openai',
+        name: 'OpenAI',
+        label: 'اوپن‌ای‌آی (OpenAI)',
+        apiKey: '',
+        model: 'gpt-4o',
+        baseUrl: 'https://api.openai.com/v1',
+      },
+    ],
+    defaultTextProviderId: 'gapgpt',
+    defaultImageProviderId: 'avalai',
+    defaultSearchEngine: 'perplexity',
+    perplexityApiKey: '',
+    perplexityModel: 'sonar-pro',
+    googleSearchNote: 'دریافت داده از خروجی CSV سرچ کنسول گوگل یا لیست کلیدواژه‌های دستی',
+  },
   cart: {
     plan: null,
     services: [],

@@ -1,26 +1,57 @@
+'use client';
+
+import { useMemo } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { ArrowRight, ArrowLeft, Rocket, CheckCircle2 } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import { ArrowRight, ArrowLeft, Rocket, CheckCircle2, BookOpenText } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SafeImage } from '@/components/shared/SafeImage';
-import { BLOG_POSTS, getBlogPostBySlug } from '@/data/blog';
+import { useApp } from '@/context/AppContext';
 import { toPersianDigits } from '@/utils/format';
 
-export function generateStaticParams() {
-  return BLOG_POSTS.map((post) => ({ slug: post.slug }));
-}
+export default function BlogDetailPage() {
+  const params = useParams<{ slug: string }>();
+  const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug ?? '';
+  const { state } = useApp();
 
-export default async function BlogDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-  const post = getBlogPostBySlug(slug);
-  if (!post) notFound();
+  const publishedPosts = useMemo(
+    () => state.blogPosts.filter((p) => (p.status ?? 'published') === 'published'),
+    [state.blogPosts]
+  );
 
-  const related = BLOG_POSTS.filter((p) => p.slug !== post.slug).slice(0, 3);
+  const post = useMemo(
+    () => state.blogPosts.find((p) => p.slug === slug) ?? null,
+    [state.blogPosts, slug]
+  );
+
+  const related = useMemo(
+    () => publishedPosts.filter((p) => p.slug !== slug).slice(0, 3),
+    [publishedPosts, slug]
+  );
+
+  if (!post) {
+    return (
+      <div className="bg-canvas text-text-primary min-h-dvh flex flex-col">
+        <PublicHeader />
+        <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-20 text-center flex flex-col items-center gap-4">
+          <BookOpenText className="w-10 h-10 text-text-muted" />
+          <h1 className="font-bold text-[22px] text-text-primary">مقاله مورد نظر یافت نشد</h1>
+          <p className="text-[14px] text-text-secondary">
+            ممکن است این مقاله حذف شده باشد یا نشانی آن تغییر کرده باشد.
+          </p>
+          <Link
+            href="/blog"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-[13px] font-bold"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>بازگشت به وبلاگ</span>
+          </Link>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
 
   return (
     <div className="bg-canvas text-text-primary min-h-dvh flex flex-col">
@@ -35,8 +66,13 @@ export default async function BlogDetailPage({
           <span>بازگشت به فهرست مقالات</span>
         </Link>
 
+        {post.status === 'draft' && (
+          <div className="mb-6 rounded-xl bg-warning-soft/60 border border-warning/30 p-3.5 text-[13px] font-bold text-on-warning-soft">
+            این مقاله در وضعیت «پیش‌نویس» است و در فهرست عمومی وبلاگ نمایش داده نمی‌شود.
+          </div>
+        )}
+
         <article className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Main Article Body */}
           <div className="lg:col-span-8 flex flex-col gap-6 min-w-0">
             <header className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2 text-[12px] text-text-muted">
@@ -44,7 +80,9 @@ export default async function BlogDetailPage({
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{post.publishedJalali}</span>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{toPersianDigits(post.readTimeMinutes)} دقیقه مطالعه</span>
+                <span className="tabular-nums">
+                  {toPersianDigits(post.readTimeMinutes)} دقیقه مطالعه
+                </span>
               </div>
               <h1 className="font-bold text-[24px] sm:text-[34px] leading-snug text-text-primary text-balance">
                 {post.title}
@@ -65,7 +103,6 @@ export default async function BlogDetailPage({
               />
             </div>
 
-            {/* Direct Answer Box (GEO Highlight) */}
             <section className="rounded-2xl bg-geo-teal-soft/55 border border-geo-teal/30 p-5 flex flex-col gap-2">
               <span className="text-[12px] font-bold text-on-geo-teal-soft">
                 پاسخ کوتاه برای هوش مصنوعی و مطالعه سریع
@@ -75,7 +112,6 @@ export default async function BlogDetailPage({
               </p>
             </section>
 
-            {/* Sections */}
             <div className="bg-surface border border-border rounded-2xl p-5 sm:p-8 card-elevated flex flex-col gap-8">
               {post.sections.map((sec) => (
                 <section key={sec.id} id={sec.id} className="scroll-mt-24 flex flex-col gap-3">
@@ -90,7 +126,7 @@ export default async function BlogDetailPage({
                       {p}
                     </p>
                   ))}
-                  {sec.bullets && (
+                  {sec.bullets && sec.bullets.length > 0 && (
                     <ul className="flex flex-col gap-2 pt-1 text-[14px] text-text-primary">
                       {sec.bullets.map((b) => (
                         <li key={b} className="flex items-start gap-2.5">
@@ -110,7 +146,6 @@ export default async function BlogDetailPage({
             </div>
           </div>
 
-          {/* Sticky Sidebar: TOC & Start Free */}
           <aside className="lg:col-span-4 flex flex-col gap-5 lg:sticky lg:top-20 min-w-0">
             <nav
               aria-label="فهرست مطالب مقاله"
@@ -155,36 +190,39 @@ export default async function BlogDetailPage({
           </aside>
         </article>
 
-        {/* Related Posts */}
-        <section className="mt-14 pt-10 border-t border-border">
-          <div className="flex items-center justify-between gap-2 mb-6">
-            <h2 className="font-bold text-[20px] text-text-primary">مقالات مرتبط</h2>
-            <Link
-              href="/blog"
-              className="inline-flex items-center gap-1 text-[13px] font-bold text-primary hover:underline"
-            >
-              <span>همه مقالات</span>
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {related.map((item) => (
+        {related.length > 0 && (
+          <section className="mt-14 pt-10 border-t border-border">
+            <div className="flex items-center justify-between gap-2 mb-6">
+              <h2 className="font-bold text-[20px] text-text-primary">مقالات مرتبط</h2>
               <Link
-                key={item.slug}
-                href={`/blog/${item.slug}`}
-                className="bg-surface border border-border rounded-2xl p-4 card-elevated hover:border-primary transition-colors flex flex-col gap-2"
+                href="/blog"
+                className="inline-flex items-center gap-1 text-[13px] font-bold text-primary hover:underline"
               >
-                <span className="text-[11px] font-bold text-on-geo-teal-soft">{item.category}</span>
-                <h3 className="font-bold text-[15px] text-text-primary leading-snug">
-                  {item.title}
-                </h3>
-                <p className="text-[12px] text-text-secondary line-clamp-2 leading-relaxed">
-                  {item.excerpt}
-                </p>
+                <span>همه مقالات</span>
+                <ArrowLeft className="w-4 h-4" />
               </Link>
-            ))}
-          </div>
-        </section>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {related.map((item) => (
+                <Link
+                  key={item.slug}
+                  href={`/blog/${item.slug}`}
+                  className="bg-surface border border-border rounded-2xl p-4 card-elevated hover:border-primary transition-colors flex flex-col gap-2"
+                >
+                  <span className="text-[11px] font-bold text-on-geo-teal-soft">
+                    {item.category}
+                  </span>
+                  <h3 className="font-bold text-[15px] text-text-primary leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="text-[12px] text-text-secondary line-clamp-2 leading-relaxed">
+                    {item.excerpt}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       <SiteFooter />
