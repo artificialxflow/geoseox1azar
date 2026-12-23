@@ -11,12 +11,21 @@ import {
   Building2,
   Cpu,
   Clapperboard,
+  Palette,
+  Webhook,
   Check,
   ClipboardPlus,
   TrendingUp,
+  ArrowLeft,
 } from 'lucide-react';
-import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
+import { PublicHeader } from '@/components/layout/PublicHeader';
+import { SiteFooter } from '@/components/layout/SiteFooter';
+import { SafeImage } from '@/components/shared/SafeImage';
 import { BeforeAfterComparisonChart } from '@/components/shared/Charts';
+import { AddPlanButton, AddServiceButton } from '@/components/landing/PlanAndServiceButtons';
+import { SUBSCRIPTION_PLANS, SERVICE_CATALOG } from '@/data/catalog';
+import { BLOG_POSTS } from '@/data/blog';
+import { formatToman, toPersianDigits } from '@/utils/format';
 
 const CHANNELS = [
   'وردپرس',
@@ -32,119 +41,21 @@ const CHANNELS = [
   'روبیکا',
 ];
 
-const PRICING_PLANS = [
-  {
-    name: 'رایگان (شروع همیشگی)',
-    limitLabel: 'شروع سریع',
-    priceText: '۰',
-    featured: false,
-    ctaLabel: 'شروع رایگان',
-    ctaHref: '/register',
-    features: [
-      '۳ محتوای بهینه برای گوگل و هوش مصنوعی در ماه',
-      'ساخت کتابچه برند و ۵۰ صفحه سایت',
-      'بدون نیاز به کارت بانکی',
-    ],
-  },
-  {
-    name: 'پایه',
-    limitLabel: '۱ وب‌سایت',
-    priceText: '۱,۹۰۰,۰۰۰',
-    featured: false,
-    ctaLabel: 'انتخاب پلن پایه',
-    ctaHref: '/dashboard',
-    features: [
-      '۲۰ مقاله یا صفحه محصول در ماه',
-      'اتصال وردپرس و سرچ کنسول گوگل',
-      'درخت موضوعی و لینک داخلی خودکار',
-    ],
-  },
-  {
-    name: 'حرفه‌ای',
-    limitLabel: 'پیشنهاد ویژه',
-    priceText: '۴,۵۰۰,۰۰۰',
-    featured: true,
-    ctaLabel: 'شروع با پلن حرفه‌ای',
-    ctaHref: '/dashboard',
-    features: [
-      '۵۰ مقاله یا محصول در ماه',
-      'انتشار در بله، ایتا، روبیکا و خروجی ترب/باسلام',
-      'گزارش فرصت‌های سرچ کنسول گوگل',
-    ],
-  },
-  {
-    name: 'آژانس',
-    limitLabel: 'نامحدود',
-    priceText: '۱۱,۸۰۰,۰۰۰',
-    featured: false,
-    ctaLabel: 'درخواست مشاوره آژانس',
-    ctaHref: '/services',
-    features: [
-      '۲۰۰ مقاله یا محصول در ماه',
-      'درگاه اتصال اختصاصی برای فروشگاه',
-      'مدیریت هم‌زمان چندین تیم و مشتری',
-    ],
-  },
-];
+const SERVICE_ICONS = {
+  globe: { icon: Globe, color: 'text-primary' },
+  crm: { icon: Building2, color: 'text-geo-teal' },
+  automation: { icon: Cpu, color: 'text-violet' },
+  design: { icon: Palette, color: 'text-primary' },
+  video: { icon: Clapperboard, color: 'text-geo-teal' },
+  api: { icon: Webhook, color: 'text-violet' },
+};
 
 export default function LandingPage() {
+  const latestPosts = BLOG_POSTS.slice(0, 3);
+
   return (
     <div className="bg-canvas text-text-primary min-h-dvh flex flex-col">
-      {/* Sticky Header — safe on 360px with zero logo/login overlap */}
-      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2 whitespace-nowrap shrink-0 min-w-0"
-          >
-            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-primary to-violet flex items-center justify-center shadow-sm shrink-0">
-              <span className="font-bold text-[14px] sm:text-[15px] text-on-primary">X</span>
-            </span>
-            <span className="font-bold text-[15px] sm:text-[18px] text-text-primary whitespace-nowrap">
-              GeoSEOx
-            </span>
-          </Link>
-
-          <nav
-            className="hidden lg:flex items-center gap-7 text-[14px] font-medium text-text-secondary"
-            aria-label="ناوبری صفحه اصلی"
-          >
-            <a href="#comparison" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-              مقایسه نتایج
-            </a>
-            <a href="#features" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-              امکانات
-            </a>
-            <a href="#omnichannel" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-              کانال‌های فروش
-            </a>
-            <a href="#services" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-              خدمات اختصاصی
-            </a>
-            <a href="#pricing" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-              تعرفه‌ها
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <div className="hidden sm:block">
-              <PWAInstallButton compact />
-            </div>
-            <Link
-              href="/login"
-              className="px-3 sm:px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12px] sm:text-[13px] font-medium text-text-primary transition-colors whitespace-nowrap shrink-0"
-            >
-              ورود
-            </Link>
-            <Link
-              href="/dashboard"
-              className="px-3 sm:px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] sm:text-[13px] font-medium shadow-sm transition-colors whitespace-nowrap shrink-0"
-            >
-              شروع رایگان
-            </Link>
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="flex-1">
         {/* Hero Section */}
@@ -453,11 +364,11 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="font-bold text-[24px] sm:text-[30px] text-text-primary">
-                  خدمات اختصاصی و ثبت سفارش
+                  خدمات اختصاصی در کنار پلتفرم
                 </h2>
                 <p className="text-[14px] text-text-secondary mt-1">
-                  پیاده‌سازی کامل پروژه‌های طراحی سایت، مدیریت مشتریان و فروش، اتوماسیون و ویدیو با
-                  هوش مصنوعی.
+                  طراحی سایت و فروشگاه، سیستم مدیریت مشتریان (CRM/ERP)، اتوماسیون، گرافیک، ویدیو و
+                  انیمیشن هوش مصنوعی — مستقیم به سبد خرید اضافه یا سفارش اختصاصی ثبت کنید.
                 </p>
               </div>
               <Link
@@ -465,46 +376,34 @@ export default function LandingPage() {
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-bold shadow-sm transition-colors whitespace-nowrap shrink-0"
               >
                 <ClipboardPlus className="w-5 h-5" />
-                <span>ثبت سفارش اختصاصی</span>
+                <span>فرم سفارش اختصاصی</span>
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                {
-                  title: 'طراحی سایت و فروشگاه',
-                  desc: 'سایت سریع و استاندارد با ساختار آماده برای گوگل و هوش مصنوعی.',
-                  icon: Globe,
-                  color: 'text-primary',
-                },
-                {
-                  title: 'سیستم مدیریت مشتریان و فروش',
-                  desc: 'پنل یکپارچه برای پیگیری مشتریان، فروش، انبار و سفارش‌ها.',
-                  icon: Building2,
-                  color: 'text-geo-teal',
-                },
-                {
-                  title: 'اتوماسیون فرآیندهای فروش',
-                  desc: 'خودکارسازی پاسخ‌گویی، همگام‌سازی موجودی و گزارش‌گیری روزانه.',
-                  icon: Cpu,
-                  color: 'text-violet',
-                },
-                {
-                  title: 'ویدیو و انیمیشن هوش مصنوعی',
-                  desc: 'ساخت تیزر معرفی محصول و ریلز جذاب برای اینستاگرام و روبیکا.',
-                  icon: Clapperboard,
-                  color: 'text-primary',
-                },
-              ].map((item) => {
-                const Icon = item.icon;
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {SERVICE_CATALOG.map((svc) => {
+                const { icon: Icon, color } = SERVICE_ICONS[svc.iconKey];
                 return (
                   <div
-                    key={item.title}
-                    className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2"
+                    key={svc.id}
+                    className="p-5 rounded-2xl bg-canvas border border-border hover:border-border-strong transition-colors flex flex-col gap-3"
                   >
-                    <Icon className={`w-6 h-6 ${item.color}`} />
-                    <h3 className="font-bold text-[15px] text-text-primary">{item.title}</h3>
-                    <p className="text-[13px] text-text-secondary leading-relaxed">{item.desc}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+                        <Icon className={`w-5 h-5 ${color}`} />
+                      </span>
+                      <span className="text-[11px] text-text-muted">{svc.timeline}</span>
+                    </div>
+                    <h3 className="font-bold text-[15px] text-text-primary leading-snug">
+                      {svc.name}
+                    </h3>
+                    <p className="text-[13px] text-text-secondary leading-relaxed">
+                      {svc.shortDesc}
+                    </p>
+                    <p className="text-[13px] font-bold text-text-primary tabular-nums pt-1">
+                      شروع از {formatToman(svc.basePriceToman)}
+                    </p>
+                    <AddServiceButton service={svc} />
                   </div>
                 );
               })}
@@ -513,20 +412,20 @@ export default function LandingPage() {
         </section>
 
         {/* Pricing Section */}
-        <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-20">
+        <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
           <div className="text-center max-w-2xl mx-auto mb-8">
             <h2 className="font-bold text-[24px] sm:text-[30px] text-text-primary mb-2 text-balance">
               تعرفه‌های شفاف برای هر اندازه کسب‌وکار
             </h2>
             <p className="text-[14px] text-text-secondary">
-              با پلن رایگان همیشگی شروع کنید و هر زمان نیاز داشتید ارتقا دهید.
+              با پلن رایگان همیشگی شروع کنید یا پلن مناسب خود را به سبد خرید اضافه نمایید.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
-            {PRICING_PLANS.map((plan) => (
+            {SUBSCRIPTION_PLANS.map((plan) => (
               <div
-                key={plan.name}
+                key={plan.plan}
                 className={`bg-surface rounded-2xl p-5 flex flex-col justify-between gap-6 ${
                   plan.featured
                     ? 'border-2 border-primary card-elevated-lg'
@@ -535,7 +434,7 @@ export default function LandingPage() {
               >
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-bold text-[16px] text-text-primary">{plan.name}</h3>
+                    <h3 className="font-bold text-[16px] text-text-primary">{plan.title}</h3>
                     <span
                       className={`text-[12px] font-bold shrink-0 ${
                         plan.featured ? 'text-violet' : 'text-text-muted'
@@ -563,32 +462,81 @@ export default function LandingPage() {
                     ))}
                   </ul>
                 </div>
-                <Link
-                  href={plan.ctaHref}
-                  className={`w-full text-center px-4 py-2.5 rounded-xl text-[13px] font-bold transition-colors ${
-                    plan.featured
-                      ? 'bg-primary hover:bg-primary-hover text-on-primary shadow-sm'
-                      : 'border border-border bg-canvas hover:bg-surface-subtle text-text-primary'
-                  }`}
-                >
-                  {plan.ctaLabel}
-                </Link>
+                <AddPlanButton plan={plan} />
               </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Latest 3 Blog Articles Preview */}
+        <section id="blog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-20">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
+            <div className="max-w-xl">
+              <h2 className="font-bold text-[24px] sm:text-[30px] text-text-primary">
+                آخرین مقالات وبلاگ تخصصی GeoSEOx
+              </h2>
+              <p className="text-[14px] text-text-secondary mt-1">
+                راهنماهای عملی برای دیده‌شدن در هوش مصنوعی، فایل llms.txt و افزایش فروش ارگانیک.
+              </p>
+            </div>
+            <Link
+              href="/blog"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-surface hover:border-primary text-[13px] font-bold text-primary transition-colors"
+            >
+              <span>مشاهده همه مقالات ({toPersianDigits(BLOG_POSTS.length)})</span>
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {latestPosts.map((post) => (
+              <article
+                key={post.slug}
+                className="bg-surface border border-border rounded-2xl overflow-hidden card-elevated flex flex-col justify-between group"
+              >
+                <div>
+                  <Link href={`/blog/${post.slug}`} className="block overflow-hidden">
+                    <SafeImage
+                      src={post.coverImage}
+                      alt={post.title}
+                      width={640}
+                      height={360}
+                      className="w-full h-44 object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                  </Link>
+                  <div className="p-5 flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-[12px] text-text-muted">
+                      <span className="font-medium text-on-geo-teal-soft">{post.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">{toPersianDigits(post.readTimeMinutes)} دقیقه</span>
+                    </div>
+                    <Link href={`/blog/${post.slug}`}>
+                      <h3 className="font-bold text-[16px] leading-snug text-text-primary group-hover:text-primary transition-colors">
+                        {post.title}
+                      </h3>
+                    </Link>
+                    <p className="text-[13px] text-text-secondary leading-relaxed line-clamp-2">
+                      {post.excerpt}
+                    </p>
+                  </div>
+                </div>
+                <div className="px-5 pb-4 pt-2 flex items-center justify-between border-t border-border/60 text-[12px]">
+                  <span className="text-text-muted tabular-nums">{post.publishedJalali}</span>
+                  <Link
+                    href={`/blog/${post.slug}`}
+                    className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                  >
+                    <span>مطالعه</span>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </article>
             ))}
           </div>
         </section>
       </main>
 
-      <footer className="bg-surface border-t border-border py-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-[13px] text-text-secondary">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-text-primary">GeoSEOx</span>
-            <span>·</span>
-            <span>پلتفرم هوشمند سئو و دیده‌شدن در هوش مصنوعی</span>
-          </div>
-          <span>© ۱۴۰۵ جئوسئوایکس. تمامی حقوق محفوظ است.</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

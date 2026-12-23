@@ -14,10 +14,14 @@ import {
   CheckCircle2,
   Clock3,
   Layers,
+  Sparkles,
+  ImagePlus,
+  Loader2,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
+import { SafeImage } from '@/components/shared/SafeImage';
 import { useApp } from '@/context/AppContext';
 import type {
   CoverageLevel,
@@ -27,6 +31,7 @@ import type {
   TopicItemType,
 } from '@/types';
 import { formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
+import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
 
 export default function ClustersPage() {
   const router = useRouter();
@@ -38,14 +43,17 @@ export default function ClustersPage() {
     addTopicItem,
     updateTopicItem,
     deleteTopicItem,
+    addSuggestedFolders,
     loadTopicIntoStudio,
   } = useApp();
 
+  const activeProject = state.projects[state.activeProjectId];
   const [search, setSearch] = useState('');
   const [coverageFilter, setCoverageFilter] = useState<'all' | CoverageLevel>('all');
   const [selectedFolderId, setSelectedFolderId] = useState<string>(
     () => state.folders[0]?.id ?? ''
   );
+  const [suggestingTree, setSuggestingTree] = useState(false);
 
   // Folder Modal
   const [folderModalOpen, setFolderModalOpen] = useState(false);
@@ -208,22 +216,282 @@ export default function ClustersPage() {
     return { label: 'پیش‌نویس', textClass: 'text-text-secondary', icon: Layers };
   };
 
+  const handleGenerateFolderCover = (folder: TopicFolder) => {
+    const coverImage = generateEditorialCoverDataUrl(folder.title, folder.parentCategory);
+    updateFolder(folder.id, { coverImage });
+  };
+
+  const handleGenerateItemCover = (folder: TopicFolder, item: TopicItem) => {
+    const coverImage = generateEditorialCoverDataUrl(item.title, folder.title);
+    updateTopicItem(folder.id, item.id, { coverImage });
+  };
+
+  const handleSuggestTree = () => {
+    if (suggestingTree) return;
+    setSuggestingTree(true);
+    const stamp = Date.now();
+    window.setTimeout(() => {
+      const siteType = activeProject.siteType;
+      const suggested: TopicFolder[] =
+        siteType === 'فروشگاهی'
+          ? [
+              {
+                id: `fld-ai-${stamp}-1`,
+                title: 'لپ‌تاپ مهندسی و معماری',
+                parentCategory: 'لپ‌تاپ و تجهیزات دیجیتال',
+                coverageLabel: 'نیاز به تکمیل',
+                coverageLevel: 'warning',
+                keywordsCount: 9,
+                pagesCount: 4,
+                summary:
+                  'پوشه پیشنهادی هوش مصنوعی برای جذب خریداران رشته‌های مهندسی، عمران، معماری و نرم‌افزارهای سه‌بعدی.',
+                coverImage: generateEditorialCoverDataUrl(
+                  'لپ‌تاپ مهندسی و معماری',
+                  activeProject.name,
+                  1
+                ),
+                items: [
+                  {
+                    id: `it-ai-${stamp}-1a`,
+                    type: 'pillar',
+                    title: 'راهنمای کامل خرید لپ‌تاپ مهندسی و رندرینگ در ۱۴۰۴',
+                    status: 'needs-content',
+                    coverImage: generateEditorialCoverDataUrl(
+                      'راهنمای خرید لپ‌تاپ مهندسی ۱۴۰۴',
+                      'صفحه اصلی موضوعی',
+                      1
+                    ),
+                  },
+                  {
+                    id: `it-ai-${stamp}-1b`,
+                    type: 'cluster',
+                    title: 'حداقل رم و کارت گرافیک برای اتوکد، رویت و سالیدورک',
+                    status: 'needs-content',
+                    coverImage: generateEditorialCoverDataUrl(
+                      'حداقل سیستم اتوکد و رویت',
+                      'مقاله زیرمجموعه',
+                      2
+                    ),
+                  },
+                  {
+                    id: `it-ai-${stamp}-1c`,
+                    type: 'cluster',
+                    title: 'مقایسه لپ‌تاپ ورک‌استیشن با لپ‌تاپ گیمینگ برای مهندسان',
+                    status: 'draft',
+                  },
+                ],
+              },
+              {
+                id: `fld-ai-${stamp}-2`,
+                title: 'لپ‌تاپ اقتصادی و اداری',
+                parentCategory: 'لپ‌تاپ و تجهیزات دیجیتال',
+                coverageLabel: 'پوشش متوسط',
+                coverageLevel: 'medium',
+                keywordsCount: 7,
+                pagesCount: 3,
+                summary:
+                  'خوشه پرتقاضا برای خریداران شرکتی، حسابداران و کسب‌وکارهای کوچک با تمرکز بر دوام باتری و گارانتی.',
+                coverImage: generateEditorialCoverDataUrl(
+                  'لپ‌تاپ اقتصادی و اداری',
+                  activeProject.name,
+                  3
+                ),
+                items: [
+                  {
+                    id: `it-ai-${stamp}-2a`,
+                    type: 'pillar',
+                    title: 'بهترین لپ‌تاپ‌های اداری و شرکتی زیر ۴۵ میلیون تومان',
+                    status: 'needs-content',
+                    coverImage: generateEditorialCoverDataUrl(
+                      'بهترین لپ‌تاپ اداری و شرکتی',
+                      'صفحه اصلی موضوعی',
+                      3
+                    ),
+                  },
+                  {
+                    id: `it-ai-${stamp}-2b`,
+                    type: 'cluster',
+                    title: 'چک‌لیست خرید عمده لپ‌تاپ سازمانی با فاکتور رسمی',
+                    status: 'needs-content',
+                  },
+                ],
+              },
+            ]
+          : siteType === 'محتوایی'
+            ? [
+                {
+                  id: `fld-ai-${stamp}-1`,
+                  title: 'مقایسه و بررسی تخصصی محصولات',
+                  parentCategory: 'مجله و راهنمای خرید',
+                  coverageLabel: 'نیاز به تکمیل',
+                  coverageLevel: 'warning',
+                  keywordsCount: 8,
+                  pagesCount: 4,
+                  summary:
+                    'مجموعه مقالات مقایسه‌ای که شانس نقل‌قول در پاسخ‌های هوش مصنوعی را به‌شدت بالا می‌برد.',
+                  coverImage: generateEditorialCoverDataUrl(
+                    'مقایسه و بررسی تخصصی محصولات',
+                    activeProject.name,
+                    2
+                  ),
+                  items: [
+                    {
+                      id: `it-ai-${stamp}-1a`,
+                      type: 'pillar',
+                      title: 'راهنمای جامع مقایسه گوشی‌های پرچم‌دار سال ۱۴۰۴',
+                      status: 'needs-content',
+                      coverImage: generateEditorialCoverDataUrl(
+                        'مقایسه گوشی‌های پرچم‌دار ۱۴۰۴',
+                        'صفحه اصلی موضوعی',
+                        2
+                      ),
+                    },
+                    {
+                      id: `it-ai-${stamp}-1b`,
+                      type: 'cluster',
+                      title: 'جدول مقایسه دوربین، باتری و نمایشگر پرچم‌داران',
+                      status: 'needs-content',
+                    },
+                  ],
+                },
+                {
+                  id: `fld-ai-${stamp}-2`,
+                  title: 'آموزش کاربردی و رفع اشکال',
+                  parentCategory: 'مجله و راهنمای خرید',
+                  coverageLabel: 'پوشش متوسط',
+                  coverageLevel: 'medium',
+                  keywordsCount: 6,
+                  pagesCount: 3,
+                  summary:
+                    'پاسخ‌های کوتاه و مرحله‌به‌مرحله به سؤالات پرتکرار کاربران برای حضور در نتایج هوش مصنوعی.',
+                  coverImage: generateEditorialCoverDataUrl(
+                    'آموزش کاربردی و رفع اشکال',
+                    activeProject.name,
+                    4
+                  ),
+                  items: [
+                    {
+                      id: `it-ai-${stamp}-2a`,
+                      type: 'pillar',
+                      title: 'مجموعه راهنمای نگهداری و افزایش عمر باتری دستگاه‌ها',
+                      status: 'needs-content',
+                    },
+                    {
+                      id: `it-ai-${stamp}-2b`,
+                      type: 'cluster',
+                      title: 'چرا سرعت شارژ گوشی و لپ‌تاپ کاهش پیدا می‌کند؟',
+                      status: 'needs-content',
+                    },
+                  ],
+                },
+              ]
+            : [
+                {
+                  id: `fld-ai-${stamp}-1`,
+                  title: 'خدمات تخصصی و راهکارهای سازمانی',
+                  parentCategory: 'معرفی خدمات شرکت',
+                  coverageLabel: 'نیاز به تکمیل',
+                  coverageLevel: 'warning',
+                  keywordsCount: 7,
+                  pagesCount: 3,
+                  summary:
+                    'ساختار پیشنهادی برای تبدیل بازدیدکنندگان جست‌وجوی گوگل به درخواست مشاوره و سفارش.',
+                  coverImage: generateEditorialCoverDataUrl(
+                    'خدمات تخصصی و راهکارهای سازمانی',
+                    activeProject.name,
+                    0
+                  ),
+                  items: [
+                    {
+                      id: `it-ai-${stamp}-1a`,
+                      type: 'pillar',
+                      title: 'راهنمای جامع انتخاب مجری حرفه‌ای برای پروژه‌های سازمانی',
+                      status: 'needs-content',
+                    },
+                    {
+                      id: `it-ai-${stamp}-1b`,
+                      type: 'cluster',
+                      title: 'مراحل اجرا، زمان‌بندی و برآورد شفاف هزینه پروژه',
+                      status: 'needs-content',
+                    },
+                  ],
+                },
+                {
+                  id: `fld-ai-${stamp}-2`,
+                  title: 'نمونه‌کارها و پرسش‌های متداول مشتریان',
+                  parentCategory: 'اعتبار و اعتمادسازی',
+                  coverageLabel: 'پوشش متوسط',
+                  coverageLevel: 'medium',
+                  keywordsCount: 5,
+                  pagesCount: 3,
+                  summary:
+                    'محتوای اعتمادساز برای معرفی تجربه واقعی، نتایج پروژه‌ها و پاسخ به دغدغه‌های خریدار.',
+                  coverImage: generateEditorialCoverDataUrl(
+                    'نمونه‌کارها و پرسش‌های متداول',
+                    activeProject.name,
+                    3
+                  ),
+                  items: [
+                    {
+                      id: `it-ai-${stamp}-2a`,
+                      type: 'pillar',
+                      title: 'گزارش نتایج واقعی مشتریان پس از همکاری با مجموعه',
+                      status: 'needs-content',
+                    },
+                    {
+                      id: `it-ai-${stamp}-2b`,
+                      type: 'cluster',
+                      title: 'پاسخ به ۱۰ سؤال پرتکرار درباره پشتیبانی و ضمانت خدمات',
+                      status: 'needs-content',
+                    },
+                  ],
+                },
+              ];
+      addSuggestedFolders(suggested);
+      setSelectedFolderId(suggested[0].id);
+      setSuggestingTree(false);
+    }, 350);
+  };
+
   return (
     <AppShell
       title="درخت موضوعی و پوشه‌بندی"
       stepText="گام ۴"
       subtitle="ساختار صفحه اصلی موضوعی و مقالات زیرمجموعه با نمایش وضعیت لینک‌های داخلی"
       headerAction={
-        <button
-          type="button"
-          onClick={openAddFolder}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
-        >
-          <FolderPlus className="w-4 h-4" />
-          <span>ایجاد پوشه جدید</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSuggestTree}
+            disabled={suggestingTree}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 disabled:opacity-60 text-on-geo-teal text-[12px] font-bold cursor-pointer whitespace-nowrap"
+          >
+            {suggestingTree ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            <span>پیشنهاد خودکار ساختار درختی با هوش مصنوعی</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAddFolder}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span>ایجاد پوشه جدید</span>
+          </button>
+        </div>
       }
     >
+      {/* Simple 1-line explanation */}
+      <div className="rounded-2xl border border-primary/20 bg-primary-soft/45 px-4 py-3 text-[13px] text-text-primary flex flex-wrap items-center gap-2">
+        <Sparkles className="w-4 h-4 text-primary shrink-0" />
+        <span>
+          در این صفحه موضوع‌های اصلی سایت را در پوشه‌ها می‌چینید و هر مقاله را با یک کلیک برای نوشتن و ساخت کاور به استودیو می‌فرستید.
+        </span>
+      </div>
+
       {/* Filters & Alert Summary */}
       <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -290,37 +558,51 @@ export default function ClustersPage() {
                     key={folder.id}
                     type="button"
                     onClick={() => setSelectedFolderId(folder.id)}
-                    className={`w-full text-right p-3.5 rounded-xl border transition-colors flex flex-col gap-1 cursor-pointer ${
+                    className={`w-full text-right p-3 rounded-xl border transition-colors flex items-center gap-3 cursor-pointer ${
                       isSelected
                         ? 'bg-primary-soft/75 border-primary'
                         : 'bg-canvas border-border hover:border-border-strong'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[14px] text-text-primary truncate flex items-center gap-2">
+                    {folder.coverImage ? (
+                      <SafeImage
+                        src={folder.coverImage}
+                        alt={folder.title}
+                        width={96}
+                        height={64}
+                        className="w-12 h-10 rounded-lg object-cover border border-border shrink-0"
+                      />
+                    ) : (
+                      <span className="w-12 h-10 rounded-lg border border-dashed border-border-strong bg-surface flex items-center justify-center shrink-0">
                         <FolderOpen
-                          className={`w-4 h-4 shrink-0 ${
+                          className={`w-4 h-4 ${
                             isSelected ? 'text-primary' : 'text-text-secondary'
                           }`}
                         />
-                        {folder.title}
                       </span>
-                      <span
-                        className={`text-[11px] font-bold shrink-0 ${
-                          folder.coverageLevel === 'strong'
-                            ? 'text-on-geo-teal-soft'
-                            : folder.coverageLevel === 'warning'
-                              ? 'text-on-warning-soft'
-                              : 'text-primary'
-                        }`}
-                      >
-                        {folder.coverageLabel}
-                      </span>
+                    )}
+                    <div className="min-w-0 flex-1 flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[13px] text-text-primary truncate">
+                          {folder.title}
+                        </span>
+                        <span
+                          className={`text-[11px] font-bold shrink-0 ${
+                            folder.coverageLevel === 'strong'
+                              ? 'text-on-geo-teal-soft'
+                              : folder.coverageLevel === 'warning'
+                                ? 'text-on-warning-soft'
+                                : 'text-primary'
+                          }`}
+                        >
+                          {folder.coverageLabel}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-text-secondary tabular-nums truncate">
+                        {formatNumber(folder.items.length)} عنوان
+                        {noLinkCount > 0 ? ` · ${formatNumber(noLinkCount)} بدون لینک داخلی` : ' · لینک‌دهی کامل'}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-text-secondary tabular-nums">
-                      {formatNumber(folder.items.length)} عنوان
-                      {noLinkCount > 0 ? ` · ${formatNumber(noLinkCount)} بدون لینک داخلی` : ' · لینک‌دهی کامل'}
-                    </p>
                   </button>
                 );
               })}
@@ -362,6 +644,26 @@ export default function ClustersPage() {
                       </button>
                     </div>
                   </div>
+                  <div className="relative rounded-xl overflow-hidden border border-border bg-canvas">
+                    {activeFolder.coverImage ? (
+                      <SafeImage
+                        src={activeFolder.coverImage}
+                        alt={activeFolder.title}
+                        width={480}
+                        height={240}
+                        className="w-full h-28 object-cover"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleGenerateFolderCover(activeFolder)}
+                        className="w-full h-28 flex flex-col items-center justify-center gap-1.5 text-[12px] font-bold text-primary hover:bg-primary-soft/40 transition-colors cursor-pointer"
+                      >
+                        <ImagePlus className="w-5 h-5" />
+                        <span>ساخت تصویر کاور پوشه</span>
+                      </button>
+                    )}
+                  </div>
                   <p className="text-[13px] text-text-secondary leading-relaxed">
                     {activeFolder.summary}
                   </p>
@@ -393,14 +695,29 @@ export default function ClustersPage() {
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openAddItem(activeFolder.id)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>افزودن عنوان به این پوشه</span>
-                  </button>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenInStudio(
+                          activeFolder,
+                          activeFolder.items[0]?.title || activeFolder.title
+                        )
+                      }
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                    >
+                      <FileEdit className="w-4 h-4" />
+                      <span>ویرایش و تولید محتوا در استودیو</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAddItem(activeFolder.id)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>افزودن عنوان به این پوشه</span>
+                    </button>
+                  </div>
                 </section>
               );
             })()}
@@ -447,38 +764,59 @@ export default function ClustersPage() {
                         const StatusIcon = meta.icon;
                         return (
                           <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-primary-soft via-surface to-surface border-2 border-primary flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                                <span className="text-primary">صفحه اصلی موضوعی</span>
-                                <span className="text-text-muted">·</span>
-                                <span className={`inline-flex items-center gap-1 ${meta.textClass}`}>
-                                  <StatusIcon className="w-3.5 h-3.5" />
-                                  {meta.label}
-                                </span>
-                                {!rootItem.targetUrl && (
-                                  <>
-                                    <span className="text-text-muted">·</span>
-                                    <span className="text-on-warning-soft">بدون لینک داخلی</span>
-                                  </>
+                            <div className="flex items-start gap-3 min-w-0">
+                              {rootItem.coverImage ? (
+                                <SafeImage
+                                  src={rootItem.coverImage}
+                                  alt={rootItem.title}
+                                  width={160}
+                                  height={96}
+                                  className="w-20 h-14 rounded-xl object-cover border border-border shrink-0"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleGenerateItemCover(activeFolder, rootItem)}
+                                  title="ساخت تصویر"
+                                  className="w-20 h-14 rounded-xl border border-dashed border-primary/50 bg-surface hover:bg-primary-soft/40 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-primary shrink-0 cursor-pointer"
+                                >
+                                  <ImagePlus className="w-4 h-4" />
+                                  <span>ساخت تصویر</span>
+                                </button>
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                                  <span className="text-primary">صفحه اصلی موضوعی</span>
+                                  <span className="text-text-muted">·</span>
+                                  <span className={`inline-flex items-center gap-1 ${meta.textClass}`}>
+                                    <StatusIcon className="w-3.5 h-3.5" />
+                                    {meta.label}
+                                  </span>
+                                  {!rootItem.targetUrl && (
+                                    <>
+                                      <span className="text-text-muted">·</span>
+                                      <span className="text-on-warning-soft">بدون لینک داخلی</span>
+                                    </>
+                                  )}
+                                </div>
+                                <h3 className="font-bold text-[16px] text-text-primary mt-1">
+                                  {rootItem.title}
+                                </h3>
+                                {rootItem.targetUrl && (
+                                  <p className="text-[11px] text-text-muted mt-0.5 truncate" dir="ltr">
+                                    {rootItem.targetUrl}
+                                  </p>
                                 )}
                               </div>
-                              <h3 className="font-bold text-[16px] text-text-primary mt-1">
-                                {rootItem.title}
-                              </h3>
-                              {rootItem.targetUrl && (
-                                <p className="text-[11px] text-text-muted mt-0.5 truncate" dir="ltr">
-                                  {rootItem.targetUrl}
-                                </p>
-                              )}
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => handleOpenInStudio(activeFolder, rootItem.title)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-[12px] font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
                               >
                                 <FileEdit className="w-3.5 h-3.5" />
-                                <span>استودیو</span>
+                                <span>ویرایش و تولید محتوا در استودیو</span>
                               </button>
                               <button
                                 type="button"
@@ -527,47 +865,68 @@ export default function ClustersPage() {
                                   aria-hidden="true"
                                   className="absolute right-[-3.5px] top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-primary"
                                 />
-                                <div className="p-4 rounded-xl bg-canvas border border-border hover:border-border-strong transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                                  <div className="min-w-0">
-                                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                                      <span className="text-violet">
-                                        {item.type === 'pillar'
-                                          ? 'صفحه اصلی موضوعی'
-                                          : 'مقاله زیرمجموعه'}
-                                      </span>
-                                      <span className="text-text-muted">·</span>
-                                      <span className={`inline-flex items-center gap-1 ${meta.textClass}`}>
-                                        <StatusIcon className="w-3.5 h-3.5" />
-                                        {meta.label}
-                                      </span>
-                                      {!item.targetUrl && (
-                                        <>
-                                          <span className="text-text-muted">·</span>
-                                          <span className="text-on-warning-soft inline-flex items-center gap-1">
-                                            <Link2Off className="w-3 h-3" />
-                                            بدون لینک داخلی
-                                          </span>
-                                        </>
+                                <div className="p-3.5 sm:p-4 rounded-xl bg-canvas border border-border hover:border-border-strong transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                  <div className="flex items-start gap-3 min-w-0">
+                                    {item.coverImage ? (
+                                      <SafeImage
+                                        src={item.coverImage}
+                                        alt={item.title}
+                                        width={128}
+                                        height={80}
+                                        className="w-16 h-12 rounded-lg object-cover border border-border shrink-0"
+                                      />
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleGenerateItemCover(activeFolder, item)}
+                                        title="ساخت تصویر"
+                                        className="w-16 h-12 rounded-lg border border-dashed border-border-strong bg-surface hover:border-primary hover:bg-primary-soft/30 flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold text-text-secondary hover:text-primary shrink-0 cursor-pointer"
+                                      >
+                                        <ImagePlus className="w-3.5 h-3.5" />
+                                        <span>ساخت تصویر</span>
+                                      </button>
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                                        <span className="text-violet">
+                                          {item.type === 'pillar'
+                                            ? 'صفحه اصلی موضوعی'
+                                            : 'مقاله زیرمجموعه'}
+                                        </span>
+                                        <span className="text-text-muted">·</span>
+                                        <span className={`inline-flex items-center gap-1 ${meta.textClass}`}>
+                                          <StatusIcon className="w-3.5 h-3.5" />
+                                          {meta.label}
+                                        </span>
+                                        {!item.targetUrl && (
+                                          <>
+                                            <span className="text-text-muted">·</span>
+                                            <span className="text-on-warning-soft inline-flex items-center gap-1">
+                                              <Link2Off className="w-3 h-3" />
+                                              بدون لینک داخلی
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                      <h4 className="font-bold text-[14px] text-text-primary mt-1">
+                                        {item.title}
+                                      </h4>
+                                      {item.targetUrl && (
+                                        <p className="text-[11px] text-text-muted mt-0.5 truncate" dir="ltr">
+                                          {item.targetUrl}
+                                        </p>
                                       )}
                                     </div>
-                                    <h4 className="font-bold text-[14px] text-text-primary mt-1">
-                                      {item.title}
-                                    </h4>
-                                    {item.targetUrl && (
-                                      <p className="text-[11px] text-text-muted mt-0.5 truncate" dir="ltr">
-                                        {item.targetUrl}
-                                      </p>
-                                    )}
                                   </div>
 
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     <button
                                       type="button"
                                       onClick={() => handleOpenInStudio(activeFolder, item.title)}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-primary text-[12px] font-medium text-primary cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-primary text-[12px] font-medium text-primary cursor-pointer whitespace-nowrap"
                                     >
                                       <FileEdit className="w-3.5 h-3.5" />
-                                      <span>باز کردن در استودیو</span>
+                                      <span>ویرایش و تولید محتوا در استودیو</span>
                                     </button>
                                     <button
                                       type="button"

@@ -18,6 +18,7 @@ export interface ProjectInfo {
   domain: string;
   shortCode: string;
   siteType: SiteType;
+  activePlan: SubscriptionPlan;
   pagesSynced: number;
   quotaUsed: number;
   quotaTotal: number;
@@ -34,7 +35,7 @@ export interface BrandBook {
 }
 
 export type KeywordIntent = 'اطلاعاتی' | 'تجاری' | 'تراکنشی';
-export type KeywordSource = 'google' | 'gsc' | 'manual';
+export type KeywordSource = 'google' | 'gsc' | 'manual' | 'ai';
 export type KeywordStatus = 'خوشه‌بندی‌شده' | 'تولیدشده' | 'در انتظار تحلیل' | 'نیاز به محتوا';
 
 export interface KeywordItem {
@@ -69,6 +70,7 @@ export interface TopicItem {
   title: string;
   status: TopicItemStatus;
   targetUrl?: string;
+  coverImage?: string;
 }
 
 export interface TopicFolder {
@@ -80,6 +82,7 @@ export interface TopicFolder {
   keywordsCount: number;
   pagesCount: number;
   summary: string;
+  coverImage?: string;
   items: TopicItem[];
 }
 
@@ -97,6 +100,9 @@ export interface StudioLink {
   checked: boolean;
 }
 
+export type WordRangeOption = '800' | '1200-1500' | '2200+' | 'custom';
+export type PublishCadence = 'daily' | 'every-other-day' | 'weekly' | 'custom-date';
+
 export interface StudioDocument {
   id: string;
   title: string;
@@ -108,6 +114,10 @@ export interface StudioDocument {
   metaDescription: string;
   coverImage: string;
   coverFilename: string;
+  imagePrompt: string;
+  targetWordRange: WordRangeOption;
+  customWordCount: number;
+  publishCadence: PublishCadence;
   directAnswer: string;
   bodyParagraph: string;
   markdownBody: string;
@@ -116,6 +126,7 @@ export interface StudioDocument {
   hasSchema: boolean;
   hasFaq: boolean;
   hasComparisonTable: boolean;
+  hasLlmsTxt: boolean;
   lastSavedText: string;
 }
 
@@ -161,6 +172,8 @@ export interface QueueItem {
 export interface PublishSettings {
   connectionType: 'wordpress' | 'custom-api';
   endpointUrl: string;
+  wpUsername: string;
+  wpAppPasswordHint: string;
   apiKeyHint: string;
   dailyQuota: number;
   scheduleSlots: string[];
@@ -174,6 +187,8 @@ export interface ServiceOrder {
   id: string;
   code: string;
   serviceName: string;
+  orderKind?: 'service' | 'plan' | 'bundle';
+  planName?: SubscriptionPlan;
   basePriceToman: number;
   budgetMinToman: number;
   budgetMaxToman: number;
@@ -188,6 +203,7 @@ export interface ServiceOrder {
   status: OrderStatus;
   deliveryLabel: string;
   createdAtJalali: string;
+  adminNote?: string;
 }
 
 export type SubscriptionPlan = 'رایگان' | 'پایه' | 'حرفه‌ای' | 'آژانس';
@@ -204,6 +220,10 @@ export interface AdminCustomer {
   quotaTotal: number;
   status: CustomerStatus;
   renewalDateJalali: string;
+  contactName?: string;
+  phone?: string;
+  email?: string;
+  adminNote?: string;
 }
 
 export type TeamAccessLevel = 'مدیر کل' | 'سئو و محتوا' | 'فنی و اتصال' | 'پشتیبانی';
@@ -213,10 +233,56 @@ export interface TeamMember {
   name: string;
   initials: string;
   email: string;
+  phone?: string;
   avatar?: string;
   roleSummary: string;
   accessLevel: TeamAccessLevel;
   isActive: boolean;
+  adminNote?: string;
+}
+
+export interface CartPlanItem {
+  plan: SubscriptionPlan;
+  title: string;
+  monthlyPriceToman: number;
+  quotaTotal: number;
+  description: string;
+}
+
+export interface CartServiceItem {
+  id: string;
+  name: string;
+  description: string;
+  priceToman: number;
+  timeline: string;
+  notes?: string;
+}
+
+export interface CartState {
+  plan: CartPlanItem | null;
+  services: CartServiceItem[];
+}
+
+export interface BlogSection {
+  id: string;
+  heading: string;
+  paragraphs: string[];
+  bullets?: string[];
+  callout?: string;
+}
+
+export interface BlogPost {
+  slug: string;
+  title: string;
+  category: string;
+  publishedJalali: string;
+  readTimeMinutes: number;
+  excerpt: string;
+  coverImage: string;
+  directAnswer: string;
+  authorName: string;
+  authorRole: string;
+  sections: BlogSection[];
 }
 
 export interface ActivityLog {
@@ -247,5 +313,6 @@ export interface AppState {
   orders: ServiceOrder[];
   customers: AdminCustomer[];
   team: TeamMember[];
+  cart: CartState;
   activities: ActivityLog[];
 }

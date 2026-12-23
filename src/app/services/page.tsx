@@ -2,60 +2,50 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Globe,
   Building2,
   Cpu,
   Clapperboard,
+  Palette,
+  Webhook,
   CheckCircle2,
   Upload,
   ArrowLeft,
+  ShoppingCart,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { useApp } from '@/context/AppContext';
+import { SERVICE_CATALOG, type ServiceCatalogItem } from '@/data/catalog';
 import type { ServiceOrder } from '@/types';
 import { formatToman, parseNumericInput } from '@/utils/format';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 
-const SERVICE_CATALOG = [
-  {
-    name: 'طراحی سایت اختصاصی + سئو کامل',
-    desc: 'طراحی از پایه با سرعت بالا و ساختار آماده برای گوگل و هوش مصنوعی.',
-    basePriceToman: 95000000,
-    icon: Globe,
-  },
-  {
-    name: 'سیستم یکپارچه مدیریت مشتریان و فروش',
-    desc: 'پنل یکپارچه برای مدیریت مشتریان، پیگیری فروش، انبار و سفارش‌ها.',
-    basePriceToman: 78000000,
-    icon: Building2,
-  },
-  {
-    name: 'اتوماسیون فرآیندها و اتصال کانال‌ها',
-    desc: 'خودکارسازی پاسخ‌گویی، همگام‌سازی ترب، باسلام، دیجی‌کالا و پیام‌رسان‌ها.',
-    basePriceToman: 60000000,
-    icon: Cpu,
-  },
-  {
-    name: 'تولید ویدیو و انیمیشن هوش مصنوعی',
-    desc: 'ساخت تیزر معرفی محصول و ریلز حرفه‌ای برای کمپین‌های فروش.',
-    basePriceToman: 32000000,
-    icon: Clapperboard,
-  },
-];
+const ICON_MAP = {
+  globe: Globe,
+  crm: Building2,
+  automation: Cpu,
+  design: Palette,
+  video: Clapperboard,
+  api: Webhook,
+};
 
 const TIMELINES = ['فوری (۲ هفته)', 'استاندارد (۴ هفته)', 'منعطف (۶ تا ۸ هفته)'];
 
 export default function ServicesPage() {
-  const { addOrder } = useApp();
-  const [selected, setSelected] = useState(SERVICE_CATALOG[0]);
-  const [timeline, setTimeline] = useState(TIMELINES[1]);
+  const router = useRouter();
+  const { addOrder, addCartService } = useApp();
+  const [selected, setSelected] = useState<ServiceCatalogItem>(SERVICE_CATALOG[0]);
+  const [timeline, setTimeline] = useState(SERVICE_CATALOG[0].timeline);
   const [dueDateJalali, setDueDateJalali] = useState(() =>
     formatJalaliKey(getTodayJalaliTehran())
   );
-  const [budgetMin, setBudgetMin] = useState('90000000');
-  const [budgetMax, setBudgetMax] = useState('140000000');
+  const [budgetMin, setBudgetMin] = useState(String(SERVICE_CATALOG[0].basePriceToman));
+  const [budgetMax, setBudgetMax] = useState(
+    String(Math.round(SERVICE_CATALOG[0].basePriceToman * 1.4))
+  );
   const [brandName, setBrandName] = useState('فروشگاه لپ‌تاپ‌مارکت');
   const [siteUrl, setSiteUrl] = useState('https://laptopmarket.ir');
   const [phone, setPhone] = useState('09123456789');
@@ -66,12 +56,25 @@ export default function ServicesPage() {
   const [fileName, setFileName] = useState('');
   const [createdOrder, setCreatedOrder] = useState<ServiceOrder | null>(null);
 
+  const handleAddToCart = () => {
+    addCartService({
+      id: selected.id,
+      name: selected.name,
+      description: selected.shortDesc,
+      priceToman: selected.basePriceToman,
+      timeline,
+      notes: notes.trim() || undefined,
+    });
+    router.push('/cart');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const minToman = Math.max(0, Math.round(parseNumericInput(budgetMin)));
     const maxToman = Math.max(minToman, Math.round(parseNumericInput(budgetMax)));
     const order = addOrder({
       serviceName: selected.name,
+      orderKind: 'service',
       basePriceToman: selected.basePriceToman,
       budgetMinToman: minToman,
       budgetMaxToman: maxToman,
@@ -91,7 +94,16 @@ export default function ServicesPage() {
   return (
     <AppShell
       title="خدمات اختصاصی و ثبت سفارش"
-      subtitle="طراحی سایت، مدیریت مشتریان و فروش، اتوماسیون و تولید ویدیو با هوش مصنوعی"
+      subtitle="طراحی سایت، CRM/ERP، اتوماسیون، گرافیک، ویدیو و انیمیشن هوش مصنوعی"
+      headerAction={
+        <Link
+          href="/cart"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold whitespace-nowrap"
+        >
+          <ShoppingCart className="w-4 h-4" />
+          <span>مشاهده سبد خرید</span>
+        </Link>
+      }
     >
       {createdOrder && (
         <div className="p-4 sm:p-5 rounded-2xl bg-geo-teal-soft border border-geo-teal/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -121,14 +133,15 @@ export default function ServicesPage() {
             <h2 className="font-bold text-[16px] text-text-primary">۱. انتخاب خدمت مورد نظر</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {SERVICE_CATALOG.map((svc) => {
-                const Icon = svc.icon;
-                const active = selected.name === svc.name;
+                const Icon = ICON_MAP[svc.iconKey];
+                const active = selected.id === svc.id;
                 return (
                   <button
-                    key={svc.name}
+                    key={svc.id}
                     type="button"
                     onClick={() => {
                       setSelected(svc);
+                      setTimeline(svc.timeline);
                       setBudgetMin(String(svc.basePriceToman));
                       setBudgetMax(String(Math.round(svc.basePriceToman * 1.4)));
                     }}
@@ -141,7 +154,7 @@ export default function ServicesPage() {
                     <Icon className={`w-5 h-5 ${active ? 'text-primary' : 'text-text-secondary'}`} />
                     <span className="font-bold text-[14px] text-text-primary">{svc.name}</span>
                     <span className="text-[12px] text-text-secondary leading-relaxed">
-                      {svc.desc}
+                      {svc.shortDesc}
                     </span>
                     <span className="text-[12px] font-bold text-primary tabular-nums pt-1">
                       شروع از {formatToman(svc.basePriceToman)}
@@ -272,13 +285,23 @@ export default function ServicesPage() {
             </div>
           </section>
 
-          <button
-            type="submit"
-            className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-          >
-            <span>ثبت سفارش در پنل مدیریت</span>
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="w-full py-3.5 rounded-xl border-2 border-primary bg-primary-soft text-on-primary-soft hover:bg-primary hover:text-on-primary text-[14px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>افزودن به سبد خرید</span>
+            </button>
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-bold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            >
+              <span>ثبت مستقیم درخواست</span>
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          </div>
         </form>
 
         <aside className="lg:col-span-5 bg-surface border border-border rounded-2xl p-5 card-elevated lg:sticky lg:top-20 flex flex-col gap-4">
@@ -314,6 +337,14 @@ export default function ServicesPage() {
               </span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            className="w-full py-2.5 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[13px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>ادامه به سبد خرید و پیش‌فاکتور</span>
+          </button>
         </aside>
       </div>
     </AppShell>

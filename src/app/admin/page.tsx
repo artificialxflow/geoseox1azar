@@ -15,9 +15,15 @@ import {
   ShoppingBag,
   UserCog,
   AlertCircle,
+  Eye,
+  Save,
+  Phone,
+  Mail,
+  Globe,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
+import { Drawer } from '@/components/shared/Drawer';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { useApp } from '@/context/AppContext';
@@ -61,6 +67,13 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('customers');
   const [teamGuardError, setTeamGuardError] = useState<string | null>(null);
+  const [detailTarget, setDetailTarget] = useState<
+    | { kind: 'customer'; id: string }
+    | { kind: 'order'; id: string }
+    | { kind: 'team'; id: string }
+    | null
+  >(null);
+  const [drawerNote, setDrawerNote] = useState('');
 
   // Customers state
   const [custSearch, setCustSearch] = useState('');
@@ -134,6 +147,45 @@ export default function AdminPage() {
     () => state.team.filter((t) => t.accessLevel === 'مدیر کل' && t.isActive).length,
     [state.team]
   );
+
+  const selectedCustomer = useMemo(
+    () =>
+      detailTarget?.kind === 'customer'
+        ? state.customers.find((c) => c.id === detailTarget.id) ?? null
+        : null,
+    [detailTarget, state.customers]
+  );
+
+  const selectedOrder = useMemo(
+    () =>
+      detailTarget?.kind === 'order'
+        ? state.orders.find((o) => o.id === detailTarget.id) ?? null
+        : null,
+    [detailTarget, state.orders]
+  );
+
+  const selectedTeam = useMemo(
+    () =>
+      detailTarget?.kind === 'team'
+        ? state.team.find((t) => t.id === detailTarget.id) ?? null
+        : null,
+    [detailTarget, state.team]
+  );
+
+  const openCustomerDrawer = (c: AdminCustomer) => {
+    setDetailTarget({ kind: 'customer', id: c.id });
+    setDrawerNote(c.adminNote || '');
+  };
+
+  const openOrderDrawer = (o: ServiceOrder) => {
+    setDetailTarget({ kind: 'order', id: o.id });
+    setDrawerNote(o.adminNote || '');
+  };
+
+  const openTeamDrawer = (t: TeamMember) => {
+    setDetailTarget({ kind: 'team', id: t.id });
+    setDrawerNote(t.adminNote || '');
+  };
 
   // Access Guard for /admin (UAT A-06)
   const isAdmin = state.authUser?.role === 'ADMIN';
@@ -497,10 +549,18 @@ export default function AdminPage() {
                     {filteredCustomers.map((c) => (
                       <tr key={c.id} className="hover:bg-canvas/60">
                         <td className="px-4 py-3">
-                          <p className="font-bold text-text-primary">{c.brand}</p>
-                          <p className="text-[11px] text-text-muted" dir="ltr">
-                            {c.domain} · {c.siteType}
-                          </p>
+                          <button
+                            type="button"
+                            onClick={() => openCustomerDrawer(c)}
+                            className="text-right group cursor-pointer"
+                          >
+                            <p className="font-bold text-text-primary group-hover:text-primary transition-colors">
+                              {c.brand}
+                            </p>
+                            <p className="text-[11px] text-text-muted" dir="ltr">
+                              {c.domain} · {c.siteType}
+                            </p>
+                          </button>
                         </td>
                         <td className="px-4 py-3 tabular-nums">
                           <p className="font-medium text-text-primary">{c.plan}</p>
@@ -529,6 +589,16 @@ export default function AdminPage() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openCustomerDrawer(c)}
+                              title={`مشاهده جزئیات ${c.brand}`}
+                              aria-label={`مشاهده جزئیات ${c.brand}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-primary-soft/60 text-[12px] font-bold text-primary hover:bg-primary hover:text-on-primary transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>مشاهده جزئیات</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditCustomer(c)}
@@ -583,10 +653,14 @@ export default function AdminPage() {
                 {filteredOrders.map((ord) => (
                   <div
                     key={ord.id}
-                    className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-xl bg-canvas border border-border hover:border-primary/50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="min-w-0">
-                      <p className="font-bold text-[14px] text-text-primary">
+                    <button
+                      type="button"
+                      onClick={() => openOrderDrawer(ord)}
+                      className="min-w-0 text-right cursor-pointer group flex-1"
+                    >
+                      <p className="font-bold text-[14px] text-text-primary group-hover:text-primary transition-colors">
                         <span className="text-primary ml-2 tabular-nums" dir="ltr">
                           {ord.code}
                         </span>
@@ -599,8 +673,16 @@ export default function AdminPage() {
                           {orderStatusLabel(ord.status)}
                         </span>
                       </p>
-                    </div>
+                    </button>
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openOrderDrawer(ord)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-primary-soft/60 text-[12px] font-bold text-primary hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>مشاهده جزئیات</span>
+                      </button>
                       {ord.status === 'pending' && (
                         <button
                           type="button"
@@ -663,9 +745,13 @@ export default function AdminPage() {
                 return (
                   <div
                     key={tm.id}
-                    className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-xl bg-canvas border border-border hover:border-primary/50 transition-colors flex flex-col gap-3"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => openTeamDrawer(tm)}
+                      className="flex items-center gap-3 min-w-0 text-right cursor-pointer group"
+                    >
                       <span
                         className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-[13px] shrink-0 ${
                           tm.accessLevel === 'مدیر کل'
@@ -676,7 +762,9 @@ export default function AdminPage() {
                         {tm.initials}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-bold text-[14px] text-text-primary truncate">{tm.name}</p>
+                        <p className="font-bold text-[14px] text-text-primary group-hover:text-primary transition-colors truncate">
+                          {tm.name}
+                        </p>
                         <p className="text-[12px] text-text-secondary truncate">
                           {tm.accessLevel} · {tm.isActive ? 'فعال' : 'غیرفعال'}
                           {isLastActiveAdmin ? ' · تنها مدیر کل فعال' : ''}
@@ -685,8 +773,16 @@ export default function AdminPage() {
                           {tm.email}
                         </p>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    </button>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-border/70">
+                      <button
+                        type="button"
+                        onClick={() => openTeamDrawer(tm)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-primary-soft/60 text-[12px] font-bold text-primary hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>مشاهده جزئیات</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditTeam(tm)}
@@ -719,6 +815,358 @@ export default function AdminPage() {
           </div>
         )}
       </section>
+
+      {/* Left-Side Detail Drawer */}
+      <Drawer
+        open={Boolean(selectedCustomer || selectedOrder || selectedTeam)}
+        onClose={() => setDetailTarget(null)}
+        title={
+          selectedCustomer
+            ? selectedCustomer.brand
+            : selectedOrder
+              ? `سفارش ${selectedOrder.code}`
+              : selectedTeam
+                ? selectedTeam.name
+                : 'جزئیات'
+        }
+        subtitle={
+          selectedCustomer
+            ? `${selectedCustomer.domain} · ${selectedCustomer.siteType}`
+            : selectedOrder
+              ? selectedOrder.serviceName
+              : selectedTeam
+                ? `${selectedTeam.accessLevel} · ${selectedTeam.isActive ? 'فعال' : 'غیرفعال'}`
+                : ''
+        }
+        footer={
+          selectedCustomer ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  openEditCustomer(selectedCustomer);
+                  setDetailTarget(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-[12px] font-bold cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>ویرایش مشتری</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletingCust(selectedCustomer)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-soft text-error text-[12px] font-bold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف</span>
+              </button>
+            </>
+          ) : selectedOrder ? (
+            <>
+              <div className="flex items-center gap-2">
+                {selectedOrder.status === 'pending' && (
+                  <button
+                    type="button"
+                    onClick={() => approveOrder(selectedOrder.id)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>تأیید سفارش</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    openEditOrder(selectedOrder);
+                    setDetailTarget(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-on-primary text-[12px] font-bold cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>ویرایش</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingOrder(selectedOrder)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-soft text-error text-[12px] font-bold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف</span>
+              </button>
+            </>
+          ) : selectedTeam ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  openEditTeam(selectedTeam);
+                  setDetailTarget(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-[12px] font-bold cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>ویرایش دسترسی</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletingTeam(selectedTeam)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-soft text-error text-[12px] font-bold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف همکار</span>
+              </button>
+            </>
+          ) : undefined
+        }
+      >
+        {/* Customer Details */}
+        {selectedCustomer && (() => {
+          const relatedOrders = state.orders.filter(
+            (o) =>
+              o.brandName.includes(selectedCustomer.brand.replace('فروشگاه ', '')) ||
+              o.siteUrl.includes(selectedCustomer.domain)
+          );
+          const usagePct =
+            selectedCustomer.quotaTotal > 0
+              ? Math.min(100, Math.round((selectedCustomer.quotaUsed / selectedCustomer.quotaTotal) * 100))
+              : 0;
+          return (
+            <>
+              <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2.5 text-[13px]">
+                <h3 className="font-bold text-[14px] text-text-primary">وضعیت اشتراک و مصرف</h3>
+                <div className="flex justify-between">
+                  <span className="text-text-secondary">پلن فعال</span>
+                  <span className="font-bold text-primary">{selectedCustomer.plan}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-text-secondary">مبلغ ماهانه</span>
+                  <span className="font-bold tabular-nums">{formatToman(selectedCustomer.monthlyPriceToman)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-text-secondary">تاریخ تمدید</span>
+                  <span className="tabular-nums">{formatJalaliDisplay(selectedCustomer.renewalDateJalali)}</span>
+                </div>
+                <div className="pt-1 flex flex-col gap-1">
+                  <div className="flex justify-between text-[12px] tabular-nums">
+                    <span className="text-text-secondary">سهمیه مصرف‌شده</span>
+                    <span className="font-bold">
+                      {toPersianDigits(selectedCustomer.quotaUsed)} از {toPersianDigits(selectedCustomer.quotaTotal)} ({toPersianDigits(usagePct)}٪)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-surface-subtle overflow-hidden">
+                    <div className="h-full bg-geo-teal rounded-full" style={{ width: `${usagePct}%` }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2 text-[13px]">
+                <h3 className="font-bold text-[14px] text-text-primary">اطلاعات تماس</h3>
+                <p className="text-text-secondary">
+                  رابط: <strong className="text-text-primary">{selectedCustomer.contactName || 'ثبت نشده'}</strong>
+                </p>
+                <p className="flex items-center gap-2 text-text-secondary">
+                  <Phone className="w-4 h-4 text-primary shrink-0" />
+                  <span dir="ltr" className="tabular-nums">{selectedCustomer.phone || 'ثبت نشده'}</span>
+                </p>
+                <p className="flex items-center gap-2 text-text-secondary">
+                  <Mail className="w-4 h-4 text-geo-teal shrink-0" />
+                  <span dir="ltr">{selectedCustomer.email || 'ثبت نشده'}</span>
+                </p>
+                <p className="flex items-center gap-2 text-text-secondary">
+                  <Globe className="w-4 h-4 text-violet shrink-0" />
+                  <span dir="ltr">{selectedCustomer.domain}</span>
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <h3 className="font-bold text-[14px] text-text-primary">
+                  تاریخچه سفارش‌های مرتبط ({formatNumber(relatedOrders.length)})
+                </h3>
+                {relatedOrders.length === 0 ? (
+                  <p className="text-[12px] text-text-muted p-3 rounded-xl bg-canvas border border-border">
+                    سفارش ثبت‌شده‌ای برای این برند یافت نشد.
+                  </p>
+                ) : (
+                  relatedOrders.map((ord) => (
+                    <div
+                      key={ord.id}
+                      className="p-3 rounded-xl bg-canvas border border-border text-[12px] flex flex-col gap-1"
+                    >
+                      <div className="flex justify-between gap-2">
+                        <span className="font-bold text-text-primary">{ord.serviceName}</span>
+                        <span className="text-primary tabular-nums" dir="ltr">{ord.code}</span>
+                      </div>
+                      <p className="text-text-secondary tabular-nums">
+                        {formatToman(ord.basePriceToman)} · {orderStatusLabel(ord.status)} · {formatJalaliDisplay(ord.createdAtJalali)}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <span className="font-bold text-[13px] text-text-primary">یادداشت اختصاصی مدیر</span>
+                <textarea
+                  rows={3}
+                  value={drawerNote}
+                  onChange={(e) => setDrawerNote(e.target.value)}
+                  placeholder="یادداشت پیگیری یا وضعیت تمدید..."
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => updateCustomer(selectedCustomer.id, { adminNote: drawerNote })}
+                  className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>ذخیره یادداشت مدیر</span>
+                </button>
+              </div>
+            </>
+          );
+        })()}
+
+        {/* Order Details */}
+        {selectedOrder && (
+          <>
+            <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2.5 text-[13px]">
+              <div className="flex justify-between">
+                <span className="text-text-secondary">کد پیگیری</span>
+                <span className="font-bold text-primary tabular-nums" dir="ltr">{selectedOrder.code}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-secondary">وضعیت سفارش</span>
+                <span className="font-bold text-text-primary">{orderStatusLabel(selectedOrder.status)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-secondary">مبلغ پایه / پیش‌فاکتور</span>
+                <span className="font-bold text-primary tabular-nums">{formatToman(selectedOrder.basePriceToman)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-secondary">زمان‌بندی</span>
+                <span>{selectedOrder.timeline}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-secondary">تاریخ تحویل</span>
+                <span className="tabular-nums">{formatJalaliDisplay(selectedOrder.dueDateJalali)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-secondary">وضعیت تحویل</span>
+                <span className="text-left">{selectedOrder.deliveryLabel}</span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2 text-[13px]">
+              <h3 className="font-bold text-[14px] text-text-primary">اطلاعات سفارش‌دهنده</h3>
+              <p className="font-medium text-text-primary">{selectedOrder.brandName}</p>
+              <p className="flex items-center gap-2 text-text-secondary">
+                <Globe className="w-4 h-4 text-primary shrink-0" />
+                <span dir="ltr">{selectedOrder.siteUrl}</span>
+              </p>
+              <p className="flex items-center gap-2 text-text-secondary">
+                <Phone className="w-4 h-4 text-geo-teal shrink-0" />
+                <span dir="ltr" className="tabular-nums">{selectedOrder.phone}</span>
+              </p>
+              <p className="flex items-center gap-2 text-text-secondary">
+                <Mail className="w-4 h-4 text-violet shrink-0" />
+                <span dir="ltr">{selectedOrder.email}</span>
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-1.5 text-[13px]">
+              <h3 className="font-bold text-[14px] text-text-primary">شرح و یادداشت مشتری</h3>
+              <p className="text-text-secondary leading-relaxed">{selectedOrder.notes || 'بدون توضیح اضافه.'}</p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="font-bold text-[13px] text-text-primary">یادداشت اختصاصی مدیر</span>
+              <textarea
+                rows={3}
+                value={drawerNote}
+                onChange={(e) => setDrawerNote(e.target.value)}
+                placeholder="یادداشت پرداخت، هماهنگی یا تحویل..."
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => updateOrder(selectedOrder.id, { adminNote: drawerNote })}
+                className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>ذخیره یادداشت مدیر</span>
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* Team Details */}
+        {selectedTeam && (
+          <>
+            <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2.5 text-[13px]">
+              <h3 className="font-bold text-[14px] text-text-primary">سطح دسترسی و نقش</h3>
+              <p className="text-text-primary font-medium">{selectedTeam.roleSummary}</p>
+              <div className="flex justify-between pt-2 border-t border-border">
+                <span className="text-text-secondary">سطح دسترسی</span>
+                <span className="font-bold text-primary">{selectedTeam.accessLevel}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-text-secondary">وضعیت حساب</span>
+                <span className={selectedTeam.isActive ? 'text-on-geo-teal-soft font-bold' : 'text-error font-bold'}>
+                  {selectedTeam.isActive ? 'فعال' : 'غیرفعال'}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-2 text-[13px]">
+              <h3 className="font-bold text-[14px] text-text-primary">اطلاعات تماس همکار</h3>
+              <p className="flex items-center gap-2 text-text-secondary">
+                <Mail className="w-4 h-4 text-primary shrink-0" />
+                <span dir="ltr">{selectedTeam.email}</span>
+              </p>
+              <p className="flex items-center gap-2 text-text-secondary">
+                <Phone className="w-4 h-4 text-geo-teal shrink-0" />
+                <span dir="ltr" className="tabular-nums">{selectedTeam.phone || 'ثبت نشده'}</span>
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-canvas border border-border flex flex-col gap-1.5 text-[12px] text-text-secondary">
+              <h3 className="font-bold text-[13px] text-text-primary mb-1">مجوزهای فعال</h3>
+              {selectedTeam.accessLevel === 'مدیر کل' && (
+                <p>دسترسی کامل به مشتریان، اشتراک‌ها، سفارش‌ها، تنظیمات امنیتی و مدیریت همکاران.</p>
+              )}
+              {selectedTeam.accessLevel === 'سئو و محتوا' && (
+                <p>مدیریت کلیدواژه‌ها، درخت موضوعی، استودیوی تولید محتوا و بررسی فایل llms.txt.</p>
+              )}
+              {selectedTeam.accessLevel === 'فنی و اتصال' && (
+                <p>مدیریت اتصال وردپرس، کلیدهای درگاه اختصاصی API و کانال‌های ایرانی.</p>
+              )}
+              {selectedTeam.accessLevel === 'پشتیبانی' && (
+                <p>مشاهده وضعیت مشتریان، ثبت یادداشت پیگیری و بررسی سفارش‌های ثبت‌شده.</p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="font-bold text-[13px] text-text-primary">یادداشت اختصاصی مدیر</span>
+              <textarea
+                rows={3}
+                value={drawerNote}
+                onChange={(e) => setDrawerNote(e.target.value)}
+                placeholder="یادداشت درباره وظایف یا شیفت همکاری..."
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => updateTeamMember(selectedTeam.id, { adminNote: drawerNote })}
+                className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>ذخیره یادداشت مدیر</span>
+              </button>
+            </div>
+          </>
+        )}
+      </Drawer>
 
       {/* Customer Modal */}
       <Modal

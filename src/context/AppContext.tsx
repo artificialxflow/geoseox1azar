@@ -7,6 +7,8 @@ import type {
   AppState,
   AuthUser,
   BrandBook,
+  CartPlanItem,
+  CartServiceItem,
   KeywordItem,
   ProjectId,
   PublishChannelId,
@@ -56,6 +58,7 @@ export interface AppContextValue {
 
   // Keywords & GSC (Step 3)
   addKeyword: (item: Omit<KeywordItem, 'id'>) => void;
+  addKeywordsBulk: (items: Array<Omit<KeywordItem, 'id'>>) => void;
   updateKeyword: (id: string, patch: Partial<Omit<KeywordItem, 'id'>>) => void;
   deleteKeyword: (id: string) => void;
   toggleKeywordSelect: (id: string) => void;
@@ -68,6 +71,7 @@ export interface AppContextValue {
   addTopicItem: (folderId: string, item: Omit<TopicItem, 'id'>) => void;
   updateTopicItem: (folderId: string, itemId: string, patch: Partial<Omit<TopicItem, 'id'>>) => void;
   deleteTopicItem: (folderId: string, itemId: string) => void;
+  addSuggestedFolders: (folders: TopicFolder[]) => void;
 
   // Studio (Step 5)
   updateStudioDoc: (patch: Partial<StudioDocument>) => void;
@@ -84,6 +88,20 @@ export interface AppContextValue {
   runQueueNow: () => void;
   retryQueueItem: (id: string) => void;
   saveQueueFeedback: (id: string, feedbackNote: string) => void;
+
+  // Cart & Checkout
+  setCartPlan: (plan: CartPlanItem | null) => void;
+  addCartService: (service: CartServiceItem) => void;
+  removeCartService: (serviceId: string) => void;
+  clearCart: () => void;
+  checkoutCart: (contact: {
+    brandName: string;
+    siteUrl: string;
+    phone: string;
+    email: string;
+    notes: string;
+    dueDateJalali: string;
+  }) => ServiceOrder | null;
 
   // Services & Orders
   addOrder: (
@@ -124,12 +142,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => ({
           ...prev,
           ...parsed,
-          projects: { ...prev.projects, ...(parsed.projects ?? {}) },
+          projects: {
+            laptopmarket: {
+              ...prev.projects.laptopmarket,
+              ...(parsed.projects?.laptopmarket ?? {}),
+            },
+            techguide: {
+              ...prev.projects.techguide,
+              ...(parsed.projects?.techguide ?? {}),
+            },
+          },
           brandBooks: { ...prev.brandBooks, ...(parsed.brandBooks ?? {}) },
+          studioDoc: {
+            ...prev.studioDoc,
+            ...(parsed.studioDoc ?? {}),
+          },
           publishSettings: {
             ...prev.publishSettings,
             ...(parsed.publishSettings ?? {}),
             channels: parsed.publishSettings?.channels ?? prev.publishSettings.channels,
+          },
+          cart: {
+            plan: parsed.cart?.plan ?? prev.cart.plan,
+            services: parsed.cart?.services ?? prev.cart.services,
           },
         }));
       }
@@ -631,7 +666,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return {
         ...prev,
         queue: nextQueue,
-        activities: pushActivity(prev, 'اجرای دستی صف انتشار با موفقیت انجام شد.'),
+        activities: pushActivity(prev, 'موارد آماده در صف انتشار با موفقیت ارسال شدند.'),
       };
     });
     notify('صف انتشار اجرا شد و موارد آماده منتشر شدند.');
@@ -866,6 +901,211 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [notify, pushActivity, state.team]
   );
 
+  // Bulk keywords (CSV / AI / preset lists)
+  const addKeywordsBulk = useCallback(
+    (items: Array<Omit<KeywordItem, 'id'>>) => {
+      if (items.length === 0) return;
+      const newRows: KeywordItem[] = items.map((item) => ({
+        ...item,
+        id: makeId('kw'),
+      }));
+      setState((prev) => {
+        const existingSet = new Set(prev.keywords.map((k) => k.keyword.trim().toLowerCase()));
+        const uniqueRows = newRows.filter(
+          (row) => !existingSet.has(row.keyword.trim().toLowerCase())
+        );
+        if (uniqueRows.length === 0) return prev;
+        return {
+          ...prev,
+          keywords: [...uniqueRows, ...prev.keywords],
+          activities: pushActivity(
+            prev,
+            `${uniqueRows.length} کلیدواژه جدید به فهرست اضافه شد.`
+          ),
+        };
+      });
+      notify(`${items.length} کلیدواژه بررسی و به فهرست اضافه شد.`);
+    },
+    [notify, pushActivity]
+  );
+
+  // AI-suggested topic folders
+  const addSuggestedFolders = useCallback(
+    (folders: TopicFolder[]) => {
+      if (folders.length === 0) return;
+      setState((prev) => {
+        const existingTitles = new Set(prev.folders.map((f) => f.title.trim()));
+        const toAdd = folders.filter((f) => !existingTitles.has(f.title.trim()));
+        if (toAdd.length === 0) return prev;
+        return {
+          ...prev,
+          folders: [...toAdd, ...prev.folders],
+          activities: pushActivity(
+            prev,
+            `ساختار درختی هوشمند شامل ${toAdd.length} پوشه جدید پیشنهاد و افزوده شد.`
+          ),
+        };
+      });
+      notify('ساختار درختی پیشنهادی هوش مصنوعی اضافه شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  // Cart & Checkout
+  const setCartPlan = useCallback(
+    (plan: CartPlanItem | null) => {
+      setState((prev) => ({
+        ...prev,
+        cart: { ...prev.cart, plan },
+      }));
+      if (plan) {
+        notify(`پلن «${plan.title}» در سبد خرید انتخاب شد.`);
+      } else {
+        notify('پلن اشتراک از سبد خرید حذف شد.', 'info');
+      }
+    },
+    [notify]
+  );
+
+  const addCartService = useCallback(
+    (service: CartServiceItem) => {
+      setState((prev) => {
+        const exists = prev.cart.services.some((s) => s.id === service.id);
+        const nextServices = exists
+          ? prev.cart.services.map((s) => (s.id === service.id ? service : s))
+          : [...prev.cart.services, service];
+        return {
+          ...prev,
+          cart: { ...prev.cart, services: nextServices },
+        };
+      });
+      notify(`خدمت «${service.name}» به سبد خرید اضافه شد.`);
+    },
+    [notify]
+  );
+
+  const removeCartService = useCallback(
+    (serviceId: string) => {
+      setState((prev) => ({
+        ...prev,
+        cart: {
+          ...prev.cart,
+          services: prev.cart.services.filter((s) => s.id !== serviceId),
+        },
+      }));
+      notify('خدمت از سبد خرید حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  const clearCart = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      cart: { plan: null, services: [] },
+    }));
+  }, []);
+
+  const checkoutCart = useCallback(
+    (contact: {
+      brandName: string;
+      siteUrl: string;
+      phone: string;
+      email: string;
+      notes: string;
+      dueDateJalali: string;
+    }): ServiceOrder | null => {
+      const plan = state.cart.plan;
+      const services = state.cart.services;
+      if (!plan && services.length === 0) return null;
+
+      const planPrice = plan?.monthlyPriceToman ?? 0;
+      const servicesPrice = services.reduce((sum, s) => sum + s.priceToman, 0);
+      const total = planPrice + servicesPrice;
+      const todayKey = formatJalaliKey(getTodayJalaliTehran());
+      const seq = 90 + state.orders.length;
+
+      const summaryParts: string[] = [];
+      if (plan) summaryParts.push(`اشتراک ماهانه ${plan.title}`);
+      if (services.length === 1) summaryParts.push(services[0].name);
+      if (services.length > 1) summaryParts.push(`${services.length} خدمت اختصاصی`);
+
+      const orderKind: ServiceOrder['orderKind'] =
+        plan && services.length > 0 ? 'bundle' : plan ? 'plan' : 'service';
+
+      const created: ServiceOrder = {
+        id: makeId('ord'),
+        code: `GSX-1405-${seq}`,
+        serviceName: summaryParts.join(' + '),
+        orderKind,
+        planName: plan?.plan,
+        basePriceToman: total,
+        budgetMinToman: total,
+        budgetMaxToman: total,
+        timeline: services[0]?.timeline ?? 'فعال‌سازی فوری اشتراک',
+        dueDateJalali: contact.dueDateJalali || todayKey,
+        brandName: contact.brandName.trim() || state.projects[state.activeProjectId].name,
+        siteUrl: contact.siteUrl.trim() || `https://${state.projects[state.activeProjectId].domain}`,
+        phone: contact.phone.trim(),
+        email: contact.email.trim(),
+        notes:
+          contact.notes.trim() ||
+          [
+            plan ? `پلن: ${plan.title} (${plan.quotaTotal} محتوا/ماه)` : '',
+            ...services.map((s) => `خدمت: ${s.name}`),
+          ]
+            .filter(Boolean)
+            .join(' | '),
+        status: 'pending',
+        deliveryLabel: plan ? 'اشتراک فعال شد · خدمات در صف بررسی' : 'در انتظار بررسی تیم فنی',
+        createdAtJalali: todayKey,
+      };
+
+      setState((prev) => {
+        const activeProj = prev.projects[prev.activeProjectId];
+        const nextProjects = plan
+          ? {
+              ...prev.projects,
+              [prev.activeProjectId]: {
+                ...activeProj,
+                activePlan: plan.plan,
+                quotaTotal: plan.quotaTotal,
+              },
+            }
+          : prev.projects;
+
+        const nextCustomers = plan
+          ? prev.customers.map((c) =>
+              c.domain === activeProj.domain
+                ? {
+                    ...c,
+                    plan: plan.plan,
+                    monthlyPriceToman: plan.monthlyPriceToman,
+                    quotaTotal: plan.quotaTotal,
+                    status: 'فعال' as const,
+                  }
+                : c
+            )
+          : prev.customers;
+
+        return {
+          ...prev,
+          projects: nextProjects,
+          customers: nextCustomers,
+          orders: [created, ...prev.orders],
+          cart: { plan: null, services: [] },
+          activities: pushActivity(
+            prev,
+            `سفارش جدید ${created.code} (${created.serviceName}) با موفقیت ثبت شد.`
+          ),
+        };
+      });
+
+      notify(`سفارش شما با کد ${created.code} ثبت و در پنل مدیریت قرار گرفت.`);
+      return created;
+    },
+    [notify, pushActivity, state.activeProjectId, state.cart.plan, state.cart.services, state.orders.length, state.projects]
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       state,
@@ -882,6 +1122,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateSiteType,
       updateBrandBook,
       addKeyword,
+      addKeywordsBulk,
       updateKeyword,
       deleteKeyword,
       toggleKeywordSelect,
@@ -892,6 +1133,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTopicItem,
       updateTopicItem,
       deleteTopicItem,
+      addSuggestedFolders,
       updateStudioDoc,
       loadTopicIntoStudio,
       saveStudioToQueue,
@@ -904,6 +1146,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       runQueueNow,
       retryQueueItem,
       saveQueueFeedback,
+      setCartPlan,
+      addCartService,
+      removeCartService,
+      clearCart,
+      checkoutCart,
       addOrder,
       updateOrder,
       deleteOrder,
@@ -930,6 +1177,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateSiteType,
       updateBrandBook,
       addKeyword,
+      addKeywordsBulk,
       updateKeyword,
       deleteKeyword,
       toggleKeywordSelect,
@@ -940,6 +1188,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTopicItem,
       updateTopicItem,
       deleteTopicItem,
+      addSuggestedFolders,
       updateStudioDoc,
       loadTopicIntoStudio,
       saveStudioToQueue,
@@ -952,6 +1201,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       runQueueNow,
       retryQueueItem,
       saveQueueFeedback,
+      setCartPlan,
+      addCartService,
+      removeCartService,
+      clearCart,
+      checkoutCart,
       addOrder,
       updateOrder,
       deleteOrder,

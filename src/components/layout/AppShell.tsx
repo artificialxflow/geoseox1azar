@@ -23,6 +23,8 @@ import {
   RotateCcw,
   LogOut,
   LogIn,
+  ShoppingCart,
+  BookOpenText,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import type { ProjectId, ProjectInfo } from '@/types';
@@ -62,9 +64,11 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'management',
-    label: 'خدمات و مدیریت',
+    label: 'خدمات، خرید و مدیریت',
     items: [
       { href: '/services', label: 'خدمات اختصاصی و سفارش', icon: Wrench },
+      { href: '/cart', label: 'سبد خرید و پیش‌فاکتور', icon: ShoppingCart },
+      { href: '/blog', label: 'وبلاگ تخصصی', icon: BookOpenText },
       { href: '/admin', label: 'پنل مدیریت مرکزی', icon: ShieldCheck },
     ],
   },
@@ -371,6 +375,20 @@ export function AppShell({
 
           <div className="flex items-center gap-2 shrink-0">
             {headerAction && <div className="hidden sm:flex items-center">{headerAction}</div>}
+
+            <Link
+              href="/cart"
+              aria-label="سبد خرید"
+              title="سبد خرید"
+              className="relative w-9 h-9 rounded-xl border border-border bg-surface hover:bg-surface-subtle flex items-center justify-center text-text-secondary hover:text-primary shrink-0"
+            >
+              <ShoppingCart className="w-[18px] h-[18px]" />
+              {(state.cart.plan ? 1 : 0) + state.cart.services.length > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {toPersianDigits((state.cart.plan ? 1 : 0) + state.cart.services.length)}
+                </span>
+              )}
+            </Link>
 
             {/* Notifications Popover */}
             <div ref={notifRef} className="relative">

@@ -33,6 +33,22 @@ export function SafeImage({
     );
   }
 
+  // Render data URIs (e.g. locally generated editorial/AI SVG covers) with a native img tag
+  if (src.startsWith('data:')) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={className}
+      />
+    );
+  }
+
   return (
     <Image
       src={src}

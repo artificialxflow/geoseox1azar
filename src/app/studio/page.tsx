@@ -10,35 +10,81 @@ import {
   FileText,
   Sparkles,
   CalendarClock,
+  Copy,
+  RefreshCw,
+  Loader2,
+  Bot,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { VisibilityRingGauge } from '@/components/shared/Charts';
 import { useApp } from '@/context/AppContext';
+import type { PublishCadence, WordRangeOption } from '@/types';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
-import { toPersianDigits } from '@/utils/format';
+import { formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
+import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
 
 const COVER_OPTIONS = [
   { label: 'راهنمای خرید لپ‌تاپ', src: '/images/laptop-guide-cover.jpg', file: 'laptop-guide-cover.jpg' },
   { label: 'تصویر استودیویی محتوا', src: '/images/studio-cover-rag.jpg', file: 'studio-cover-rag.jpg' },
 ];
 
+const WORD_RANGE_OPTIONS: Array<{ value: WordRangeOption; label: string; hint: string }> = [
+  { value: '800', label: '۸۰۰ کلمه', hint: 'کوتاه و سریع' },
+  { value: '1200-1500', label: '۱٬۲۰۰ تا ۱٬۵۰۰ کلمه', hint: 'استاندارد سئو و هوش مصنوعی' },
+  { value: '2200+', label: '۲٬۲۰۰+ کلمه', hint: 'مقاله جامع و مرجع' },
+  { value: 'custom', label: 'دلخواه', hint: 'تعیین عدد دقیق' },
+];
+
+const CADENCE_OPTIONS: Array<{ value: PublishCadence; label: string; desc: string }> = [
+  { value: 'daily', label: 'روزانه', desc: 'انتشار یک مطلب در هر روز' },
+  { value: 'every-other-day', label: 'یک روز در میان', desc: 'تعادل مناسب برای سایت‌های در حال رشد' },
+  { value: 'weekly', label: 'هفتگی', desc: 'یک مقاله جامع در هفته' },
+  { value: 'custom-date', label: 'تاریخ دلخواه شمسی', desc: 'تنظیم دستی روز انتشار' },
+];
+
 type StudioTab = 'content' | 'seo' | 'schedule';
 
 export default function StudioPage() {
   const router = useRouter();
-  const { state, updateStudioDoc, saveStudioToQueue, publishStudioNow } = useApp();
+  const { state, updateStudioDoc, saveStudioToQueue, publishStudioNow, notify } = useApp();
   const doc = state.studioDoc;
   const activeProject = state.projects[state.activeProjectId];
+  const brandBook = state.brandBooks[state.activeProjectId];
 
   const [activeTab, setActiveTab] = useState<StudioTab>('content');
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [llmsVersion, setLlmsVersion] = useState(1);
   const [scheduleDate, setScheduleDate] = useState(() =>
     formatJalaliKey(getTodayJalaliTehran())
   );
   const [scheduleTime, setScheduleTime] = useState(
     state.publishSettings.scheduleSlots[0] || '14:00'
   );
+
+  const wordRange = doc.targetWordRange || '1200-1500';
+  const publishCadence = doc.publishCadence || 'daily';
+
+  const llmsTxtContent = [
+    `# ${brandBook.siteName || activeProject.name}`,
+    `> ${(brandBook.siteDescription || activeProject.name).trim()}`,
+    '',
+    `Website: https://${activeProject.domain}`,
+    `SiteType: ${activeProject.siteType}`,
+    `Updated: ${formatJalaliKey(getTodayJalaliTehran())} (v${llmsVersion})`,
+    '',
+    '## Featured Article',
+    `- [${doc.title}](https://${activeProject.domain}/blog/${doc.slug || 'article'}): ${doc.directAnswer.trim() || doc.metaDescription}`,
+    '',
+    '## Topic Clusters',
+    ...state.folders.slice(0, 6).map(
+      (f) => `- [${f.title}](https://${activeProject.domain}/blog/${f.id}): ${f.summary}`
+    ),
+    '',
+    '## Key Brand Advantages',
+    `- ${(brandBook.advantages || 'پشتیبانی، گارانتی و راهنمای تخصصی').trim()}`,
+  ].join('\n');
 
   const geoChecks = [
     { label: 'پاسخ کوتاه برای هوش مصنوعی در ابتدای متن', done: doc.directAnswer.trim().length > 20 },
@@ -49,9 +95,35 @@ export default function StudioPage() {
     { label: 'داده‌های ساختاریافته فعال است', done: doc.hasSchema },
     { label: 'بخش سؤالات متداول درج شده است', done: doc.hasFaq },
     { label: 'جدول مقایسه ویژگی‌ها فعال است', done: doc.hasComparisonTable },
+    { label: 'فایل llms.txt برای خوانایی هوش مصنوعی آماده است', done: doc.hasLlmsTxt },
   ];
   const completedChecks = geoChecks.filter((c) => c.done).length;
   const visibilityScore = Math.round((completedChecks / geoChecks.length) * 100);
+
+  const handleGenerateCover = () => {
+    if (generatingCover) return;
+    setGeneratingCover(true);
+    const promptText = doc.imagePrompt?.trim() || doc.title;
+    window.setTimeout(() => {
+      const nextCover = generateEditorialCoverDataUrl(promptText, activeProject.name);
+      updateStudioDoc({
+        coverImage: nextCover,
+        coverFilename: `ai-cover-${Date.now()}.svg`,
+        imagePrompt: promptText,
+      });
+      setGeneratingCover(false);
+      notify('تصویر کاور اختصاصی با هوش مصنوعی ساخته شد.', 'success');
+    }, 350);
+  };
+
+  const handleCopyLlms = async () => {
+    try {
+      await navigator.clipboard.writeText(llmsTxtContent);
+      notify('متن فایل llms.txt در حافظه کپی شد.', 'success');
+    } catch {
+      notify('امکان کپی خودکار در مرورگر فراهم نشد؛ متن را به‌صورت دستی کپی کنید.', 'info');
+    }
+  };
 
   const handleToggleHeading = (id: string) => {
     updateStudioDoc({
@@ -170,6 +242,54 @@ export default function StudioPage() {
                 </label>
               </div>
 
+              {/* Target Word Count Selector */}
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] font-bold text-text-primary">
+                  حجم و تعداد کلمات هدف مقاله
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {WORD_RANGE_OPTIONS.map((opt) => {
+                    const active = wordRange === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => updateStudioDoc({ targetWordRange: opt.value })}
+                        className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-primary-soft border-primary text-primary'
+                            : 'bg-canvas border-border text-text-primary hover:border-border-strong'
+                        }`}
+                      >
+                        <p className="text-[12px] font-bold tabular-nums">{opt.label}</p>
+                        <p className="text-[10px] text-text-muted mt-0.5">{opt.hint}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+                {wordRange === 'custom' && (
+                  <label className="flex items-center gap-2 text-[12px] text-text-secondary mt-1">
+                    <span>تعداد کلمه دلخواه:</span>
+                    <input
+                      type="number"
+                      min={300}
+                      max={6000}
+                      step={100}
+                      value={doc.customWordCount || 1350}
+                      onChange={(e) =>
+                        updateStudioDoc({
+                          customWordCount: Math.max(300, Math.round(parseNumericInput(e.target.value))),
+                        })
+                      }
+                      className="w-28 px-3 py-1.5 rounded-lg border border-border bg-canvas text-[13px] font-bold tabular-nums text-text-primary focus:border-primary focus:outline-none"
+                    />
+                    <span className="tabular-nums text-text-muted">
+                      ({formatNumber(doc.customWordCount || 1350)} کلمه)
+                    </span>
+                  </label>
+                )}
+              </div>
+
               <label className="flex flex-col gap-1.5">
                 <span className="text-[12px] font-bold text-on-geo-teal-soft">
                   پاسخ کوتاه برای هوش مصنوعی (در ابتدای مقاله)
@@ -194,11 +314,40 @@ export default function StudioPage() {
                 />
               </label>
 
-              <div className="pt-2 border-t border-border">
-                <p className="text-[12px] font-bold text-text-primary mb-2.5 flex items-center gap-1.5">
+              <div className="pt-3 border-t border-border flex flex-col gap-3">
+                <p className="text-[12px] font-bold text-text-primary flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4 text-primary" />
-                  <span>انتخاب تصویر کاور</span>
+                  <span>ساخت و انتخاب تصویر کاور مقاله</span>
                 </p>
+
+                <div className="p-3.5 rounded-xl bg-primary-soft/35 border border-primary/25 flex flex-col gap-2.5">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[12px] font-bold text-text-primary">
+                      توضیح تصویر مورد نظر برای هوش مصنوعی
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={doc.imagePrompt || ''}
+                      onChange={(e) => updateStudioDoc({ imagePrompt: e.target.value })}
+                      placeholder="مثلاً: تصویر مدرن و روشن از لپ‌تاپ حرفه‌ای روی میز مینیمال همراه با نمودار مقایسه..."
+                      className="px-3 py-2 rounded-xl border border-border bg-surface text-[12px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateCover}
+                    disabled={generatingCover}
+                    className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-on-primary text-[12px] font-bold cursor-pointer"
+                  >
+                    {generatingCover ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                    <span>ساخت تصویر با هوش مصنوعی</span>
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {COVER_OPTIONS.map((cov) => {
                     const active = doc.coverImage === cov.src;
@@ -220,7 +369,7 @@ export default function StudioPage() {
                           alt={cov.label}
                           width={480}
                           height={270}
-                          className="w-full h-32 object-cover"
+                          className="w-full h-28 object-cover"
                         />
                         <div className="p-2.5 bg-canvas text-[12px] font-medium text-text-primary flex items-center justify-between">
                           <span>{cov.label}</span>
@@ -293,6 +442,59 @@ export default function StudioPage() {
                   />
                   <span className="font-medium text-text-primary">افزودن جدول مقایسه محصولات</span>
                 </label>
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-geo-teal-soft/35 border border-geo-teal/35 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(doc.hasLlmsTxt)}
+                    onChange={(e) => updateStudioDoc({ hasLlmsTxt: e.target.checked })}
+                    className="accent-geo-teal w-4 h-4"
+                  />
+                  <span className="font-bold text-text-primary">
+                    فعال‌سازی فایل راهنمای هوش مصنوعی (llms.txt)
+                  </span>
+                </label>
+              </div>
+
+              {/* llms.txt Live Preview Card */}
+              <div className="rounded-2xl border border-geo-teal/35 bg-canvas p-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bot className="w-4 h-4 text-geo-teal" />
+                    <h3 className="font-bold text-[14px] text-text-primary">
+                      پیش‌نمایش زنده فایل llms.txt
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLlmsVersion((v) => v + 1);
+                        notify('پیش‌نمایش llms.txt به‌روزرسانی شد.', 'info');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[11px] font-bold text-text-secondary hover:text-primary cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>به‌روزرسانی زنده</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyLlms}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-geo-teal text-on-geo-teal text-[11px] font-bold cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>کپی llms.txt</span>
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[12px] text-text-secondary leading-relaxed">
+                  این فایل به ابزارهای هوش مصنوعی کمک می‌کند نام برند، مقالات کلیدی و ساختار موضوعی سایت شما را دقیق‌تر بشناسند.
+                </p>
+                <pre
+                  dir="ltr"
+                  className="text-left text-[11px] leading-relaxed p-3 rounded-xl bg-surface border border-border overflow-x-auto text-text-primary font-mono"
+                >
+                  {llmsTxtContent}
+                </pre>
               </div>
 
               <div className="pt-4 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -345,14 +547,44 @@ export default function StudioPage() {
                   تاریخ شمسی و نوبت ارسال را به وقت تهران انتخاب کنید.
                 </p>
               </div>
-              <JalaliDatePicker
-                label="تاریخ انتشار (شمسی)"
-                value={scheduleDate}
-                onChange={setScheduleDate}
-              />
+              {/* Simple Publish Cadence Selector */}
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] font-bold text-text-primary">برنامه و ریتم انتشار</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {CADENCE_OPTIONS.map((opt) => {
+                    const active = publishCadence === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => updateStudioDoc({ publishCadence: opt.value })}
+                        className={`p-3 rounded-xl border text-right transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-primary-soft border-primary'
+                            : 'bg-canvas border-border hover:border-border-strong'
+                        }`}
+                      >
+                        <p className={`text-[13px] font-bold ${active ? 'text-primary' : 'text-text-primary'}`}>
+                          {opt.label}
+                        </p>
+                        <p className="text-[11px] text-text-secondary mt-0.5">{opt.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {publishCadence === 'custom-date' && (
+                <JalaliDatePicker
+                  label="تاریخ انتشار دلخواه (شمسی)"
+                  value={scheduleDate}
+                  onChange={setScheduleDate}
+                />
+              )}
+
               <label className="flex flex-col gap-1.5">
                 <span className="text-[12px] font-bold text-text-primary">
-                  نوبت ساعت ارسال (به وقت تهران)
+                  ساعت پیشنهادی ارسال (به وقت تهران)
                 </span>
                 <select
                   value={scheduleTime}
@@ -372,9 +604,14 @@ export default function StudioPage() {
                 <strong className="text-text-primary">
                   {state.publishSettings.connectionType === 'wordpress'
                     ? 'وردپرس و ووکامرس'
-                    : 'درگاه اتصال اختصاصی'}
+                    : 'سایت اختصاصی (API)'}
                 </strong>{' '}
-                · {formatJalaliDisplay(scheduleDate)} · ساعت {toPersianDigits(scheduleTime)}
+                · ریتم:{' '}
+                <strong className="text-text-primary">
+                  {CADENCE_OPTIONS.find((c) => c.value === publishCadence)?.label}
+                </strong>
+                {publishCadence === 'custom-date' ? ` · ${formatJalaliDisplay(scheduleDate)}` : ''} · ساعت{' '}
+                {toPersianDigits(scheduleTime)}
               </div>
 
               <div className="flex flex-wrap gap-2.5 pt-2">
@@ -421,6 +658,23 @@ export default function StudioPage() {
                   </span>
                 </div>
               ))}
+            </div>
+            <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('seo')}
+                className="text-[12px] font-bold text-geo-teal hover:underline cursor-pointer"
+              >
+                مشاهده و ویرایش llms.txt
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyLlms}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft text-[11px] font-bold cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>کپی سریع</span>
+              </button>
             </div>
           </section>
 

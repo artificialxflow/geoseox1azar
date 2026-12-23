@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Play,
   Plus,
@@ -12,15 +13,20 @@ import {
   Clock,
   Send,
   Copy,
+  Globe,
+  Code2,
+  ShoppingCart,
+  Info,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { useApp } from '@/context/AppContext';
+import { SERVICE_CATALOG } from '@/data/catalog';
 import type { PublishChannelId, QueueItem, QueueStatus } from '@/types';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
-import { formatNumber, toPersianDigits } from '@/utils/format';
+import { formatNumber, formatToman, toPersianDigits } from '@/utils/format';
 
 const DIRECT_CHANNEL_IDS = new Set<PublishChannelId>([
   'wordpress',
@@ -31,6 +37,7 @@ const DIRECT_CHANNEL_IDS = new Set<PublishChannelId>([
 ]);
 
 export default function PublishingPage() {
+  const router = useRouter();
   const {
     state,
     updatePublishSettings,
@@ -41,10 +48,18 @@ export default function PublishingPage() {
     runQueueNow,
     retryQueueItem,
     saveQueueFeedback,
+    addCartService,
+    notify,
   } = useApp();
 
   const settings = state.publishSettings;
+  const apiService = SERVICE_CATALOG.find((s) => s.id === 'svc-api');
   const [endpointUrl, setEndpointUrl] = useState(settings.endpointUrl);
+  const [wpUsername, setWpUsername] = useState(settings.wpUsername || 'admin_geoseox');
+  const [wpAppPasswordHint, setWpAppPasswordHint] = useState(
+    settings.wpAppPasswordHint || 'xxxx xxxx xxxx 4821'
+  );
+  const [apiKeyHint, setApiKeyHint] = useState(settings.apiKeyHint || 'gsx_live_••••_92f4');
   const [statusFilter, setStatusFilter] = useState<'all' | QueueStatus>('all');
 
   // Queue Add/Edit Modal
@@ -129,7 +144,46 @@ export default function PublishingPage() {
 
   const handleSaveConnection = (e: React.FormEvent) => {
     e.preventDefault();
-    updatePublishSettings({ endpointUrl: endpointUrl.trim() || settings.endpointUrl });
+    updatePublishSettings({
+      endpointUrl: endpointUrl.trim() || settings.endpointUrl,
+      wpUsername: wpUsername.trim() || settings.wpUsername,
+      wpAppPasswordHint: wpAppPasswordHint.trim() || settings.wpAppPasswordHint,
+      apiKeyHint: apiKeyHint.trim() || settings.apiKeyHint,
+    });
+  };
+
+  const samplePayload = JSON.stringify(
+    {
+      title: state.studioDoc.title,
+      content: state.studioDoc.markdownBody.slice(0, 120) + '...',
+      cover_image: `https://${state.projects[state.activeProjectId].domain}/uploads/${state.studioDoc.coverFilename}`,
+      meta_title: state.studioDoc.metaTitle,
+      meta_description: state.studioDoc.metaDescription,
+      llms_summary: state.studioDoc.directAnswer,
+    },
+    null,
+    2
+  );
+
+  const handleOrderCustomApi = () => {
+    if (!apiService) return;
+    addCartService({
+      id: apiService.id,
+      name: apiService.name,
+      description: apiService.shortDesc,
+      priceToman: apiService.basePriceToman,
+      timeline: apiService.timeline,
+    });
+    router.push('/cart');
+  };
+
+  const handleCopyPayload = async () => {
+    try {
+      await navigator.clipboard.writeText(samplePayload);
+      notify('نمونه ساختار JSON در حافظه کپی شد.', 'success');
+    } catch {
+      notify('امکان کپی خودکار نبود؛ متن نمونه را انتخاب و کپی کنید.', 'info');
+    }
   };
 
   const statusText = (status: QueueStatus) => {
@@ -160,7 +214,7 @@ export default function PublishingPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold cursor-pointer whitespace-nowrap"
           >
             <Play className="w-4 h-4" />
-            <span>اجرای دستی صف</span>
+            <span>ارسال الان موارد آماده</span>
           </button>
         </div>
       }
@@ -250,13 +304,18 @@ export default function PublishingPage() {
         </div>
       </section>
 
-      {/* Connection Settings */}
+      {/* Dual Mode Site Connection Settings */}
       <form
         onSubmit={handleSaveConnection}
-        className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4"
+        className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-bold text-[16px] text-text-primary">تنظیمات اتصال مستقیم سایت</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-[16px] text-text-primary">تنظیمات اتصال سایت شما</h2>
+            <p className="text-[12px] text-text-secondary mt-0.5">
+              یکی از دو روش «وردپرس و ووکامرس» یا «سایت اختصاصی (رابط API)» را انتخاب کنید.
+            </p>
+          </div>
           <label className="inline-flex items-center gap-2 text-[13px] text-text-primary cursor-pointer">
             <input
               type="checkbox"
@@ -270,40 +329,199 @@ export default function PublishingPage() {
           </label>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-4 flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-text-primary">روش اتصال</span>
-            <select
-              value={settings.connectionType}
-              onChange={(e) =>
-                updatePublishSettings({
-                  connectionType: e.target.value as 'wordpress' | 'custom-api',
-                })
-              }
-              className="px-3 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-            >
-              <option value="wordpress">وردپرس و ووکامرس</option>
-              <option value="custom-api">درگاه اتصال اختصاصی</option>
-            </select>
-          </div>
-          <label className="md:col-span-6 flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-text-primary">نشانی درگاه انتشار</span>
-            <input
-              type="url"
-              dir="ltr"
-              value={endpointUrl}
-              onChange={(e) => setEndpointUrl(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
+        {/* Mode Tabs */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="tablist" aria-label="حالت اتصال سایت">
           <button
-            type="submit"
-            className="md:col-span-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+            type="button"
+            role="tab"
+            aria-selected={settings.connectionType === 'wordpress'}
+            onClick={() => updatePublishSettings({ connectionType: 'wordpress' })}
+            className={`p-3.5 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+              settings.connectionType === 'wordpress'
+                ? 'bg-primary-soft border-primary'
+                : 'bg-canvas border-border hover:border-border-strong'
+            }`}
           >
-            <Save className="w-4 h-4" />
-            <span>ذخیره</span>
+            <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+              <Globe className="w-5 h-5 text-primary" />
+            </span>
+            <div>
+              <p className="font-bold text-[14px] text-text-primary">وردپرس و ووکامرس</p>
+              <p className="text-[11px] text-text-secondary mt-0.5">
+                اتصال سریع با رمز عبور اپلیکیشن
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={settings.connectionType === 'custom-api'}
+            onClick={() => updatePublishSettings({ connectionType: 'custom-api' })}
+            className={`p-3.5 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+              settings.connectionType === 'custom-api'
+                ? 'bg-geo-teal-soft/60 border-geo-teal'
+                : 'bg-canvas border-border hover:border-border-strong'
+            }`}
+          >
+            <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+              <Code2 className="w-5 h-5 text-geo-teal" />
+            </span>
+            <div>
+              <p className="font-bold text-[14px] text-text-primary">سایت اختصاصی (رابط API)</p>
+              <p className="text-[11px] text-text-secondary mt-0.5">
+                ارسال ساختاریافته JSON یا سفارش اتصال به تیم فنی
+              </p>
+            </div>
           </button>
         </div>
+
+        {/* Mode 1: WordPress & WooCommerce */}
+        {settings.connectionType === 'wordpress' ? (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-text-primary">نشانی سایت وردپرسی</span>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={endpointUrl}
+                  onChange={(e) => setEndpointUrl(e.target.value)}
+                  placeholder="https://example.ir/wp-json/wp/v2/posts"
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-text-primary">نام کاربری مدیر</span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={wpUsername}
+                  onChange={(e) => setWpUsername(e.target.value)}
+                  placeholder="admin"
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-text-primary">
+                  رمز عبور اپلیکیشن (Application Password)
+                </span>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={wpAppPasswordHint}
+                  onChange={(e) => setWpAppPasswordHint(e.target.value)}
+                  placeholder="xxxx xxxx xxxx xxxx"
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
+            <div className="rounded-xl bg-primary-soft/40 border border-primary/20 p-3.5 flex items-start gap-2.5 text-[12px] text-text-secondary leading-relaxed">
+              <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <p>
+                <strong className="text-text-primary">راهنمای سریع ساخت رمز عبور اپلیکیشن:</strong>{' '}
+                در پیشخوان وردپرس به مسیر «کاربران ← شناسنامه شما ← رمزهای عبور اپلیکیشن» بروید، نام{' '}
+                <strong className="text-text-primary">GeoSEOx</strong> را وارد کنید و رمز ساخته شده را اینجا قرار دهید.
+              </p>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>ذخیره تنظیمات وردپرس</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Mode 2: Custom Site API */
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-text-primary">
+                  نشانی دریافت‌کننده (Endpoint URL)
+                </span>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={endpointUrl}
+                  onChange={(e) => setEndpointUrl(e.target.value)}
+                  placeholder="https://example.ir/api/geoseox/publish"
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-text-primary">
+                  کلید امنیتی اتصال (Security Key)
+                </span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={apiKeyHint}
+                  onChange={(e) => setApiKeyHint(e.target.value)}
+                  placeholder="gsx_live_..."
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-text-primary">
+                  نمونه بسته داده ارسالی (JSON)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyPayload}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface text-[11px] font-bold text-text-secondary hover:text-primary cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>کپی نمونه</span>
+                </button>
+              </div>
+              <pre
+                dir="ltr"
+                className="text-left text-[11px] leading-relaxed p-3 rounded-lg bg-surface border border-border overflow-x-auto text-text-primary font-mono"
+              >
+                {samplePayload}
+              </pre>
+            </div>
+
+            {/* Prominent Done-For-You Custom API Card */}
+            <div className="rounded-2xl bg-gradient-to-l from-primary-soft via-surface to-geo-teal-soft/45 border border-primary/30 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="font-bold text-[15px] text-text-primary">
+                  ساخت اتصال اختصاصی توسط تیم ما
+                </h3>
+                <p className="text-[12px] text-text-secondary mt-1 leading-relaxed">
+                  اگر تیم فنی ندارید، اتصال امن سایت اختصاصی یا فروشگاه شما را ظرف ۱۰ روز کاری به‌صورت کامل پیاده‌سازی و تست می‌کنیم.
+                </p>
+                <p className="text-[13px] font-bold text-primary mt-2 tabular-nums">
+                  برآورد هزینه: {formatToman(apiService?.basePriceToman ?? 18000000)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOrderCustomApi}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[13px] font-bold shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>افزودن به سبد خرید و سفارش</span>
+              </button>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>ذخیره تنظیمات API</span>
+              </button>
+            </div>
+          </div>
+        )}
       </form>
 
       {/* Iranian Channels with Direct vs Copy Package separation */}
