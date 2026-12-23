@@ -26,8 +26,8 @@ const SERVICE_CATALOG = [
     icon: Globe,
   },
   {
-    name: 'پیاده‌سازی CRM / ERP اختصاصی فروش',
-    desc: 'پنل یکپارچه برای مدیریت مشتریان، تیکت، انبار و پیگیری فروش.',
+    name: 'سیستم یکپارچه مدیریت مشتریان و فروش',
+    desc: 'پنل یکپارچه برای مدیریت مشتریان، پیگیری فروش، انبار و سفارش‌ها.',
     basePriceToman: 78000000,
     icon: Building2,
   },
@@ -91,7 +91,7 @@ export default function ServicesPage() {
   return (
     <AppShell
       title="خدمات اختصاصی و ثبت سفارش"
-      subtitle="طراحی سایت، CRM/ERP، اتوماسیون فروش و تولید ویدیو با هوش مصنوعی"
+      subtitle="طراحی سایت، مدیریت مشتریان و فروش، اتوماسیون و تولید ویدیو با هوش مصنوعی"
     >
       {createdOrder && (
         <div className="p-4 sm:p-5 rounded-2xl bg-geo-teal-soft border border-geo-teal/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

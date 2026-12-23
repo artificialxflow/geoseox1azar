@@ -10,6 +10,10 @@ import {
   FolderOpen,
   FileEdit,
   Search,
+  Link2Off,
+  CheckCircle2,
+  Clock3,
+  Layers,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -22,7 +26,7 @@ import type {
   TopicItemStatus,
   TopicItemType,
 } from '@/types';
-import { formatNumber, parseNumericInput } from '@/utils/format';
+import { formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
 
 export default function ClustersPage() {
   const router = useRouter();
@@ -39,6 +43,9 @@ export default function ClustersPage() {
 
   const [search, setSearch] = useState('');
   const [coverageFilter, setCoverageFilter] = useState<'all' | CoverageLevel>('all');
+  const [selectedFolderId, setSelectedFolderId] = useState<string>(
+    () => state.folders[0]?.id ?? ''
+  );
 
   // Folder Modal
   const [folderModalOpen, setFolderModalOpen] = useState(false);
@@ -66,7 +73,6 @@ export default function ClustersPage() {
     targetUrl: '',
   });
 
-  // Single source of truth for list & empty state
   const filteredFolders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return state.folders.filter((f) => {
@@ -80,7 +86,18 @@ export default function ClustersPage() {
     });
   }, [state.folders, search, coverageFilter]);
 
-  const isEmpty = filteredFolders.length === 0;
+  const activeFolder = useMemo(
+    () =>
+      filteredFolders.find((f) => f.id === selectedFolderId) ?? filteredFolders[0] ?? null,
+    [filteredFolders, selectedFolderId]
+  );
+
+  const missingInternalLinksTotal = useMemo(() => {
+    return state.folders.reduce(
+      (sum, f) => sum + f.items.filter((it) => !it.targetUrl).length,
+      0
+    );
+  }, [state.folders]);
 
   const openAddFolder = () => {
     setEditingFolder(null);
@@ -181,48 +198,67 @@ export default function ClustersPage() {
     router.push('/studio');
   };
 
+  const getStatusMeta = (status: TopicItemStatus) => {
+    if (status === 'published') {
+      return { label: 'منتشرشده', textClass: 'text-on-geo-teal-soft', icon: CheckCircle2 };
+    }
+    if (status === 'needs-content') {
+      return { label: 'نیاز به محتوا', textClass: 'text-on-warning-soft', icon: Clock3 };
+    }
+    return { label: 'پیش‌نویس', textClass: 'text-text-secondary', icon: Layers };
+  };
+
   return (
     <AppShell
-      title="درخت موضوعی و فولدر‌بندی"
+      title="درخت موضوعی و پوشه‌بندی"
       stepText="گام ۴"
-      subtitle="مدیریت پوشه‌های محتوای ستونی (Pillar) و مقالات زیرمجموعه (Cluster)"
+      subtitle="ساختار صفحه اصلی موضوعی و مقالات زیرمجموعه با نمایش وضعیت لینک‌های داخلی"
       headerAction={
         <button
           type="button"
           onClick={openAddFolder}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-medium cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
         >
           <FolderPlus className="w-4 h-4" />
           <span>ایجاد پوشه جدید</span>
         </button>
       }
     >
-      {/* Filters */}
-      <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1 sm:max-w-sm">
-          <Search className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="جست‌وجوی پوشه یا عنوان مقاله..."
-            className="w-full pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-          />
+      {/* Filters & Alert Summary */}
+      <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="جست‌وجوی پوشه یا عنوان..."
+              className="w-full pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </div>
+          <select
+            value={coverageFilter}
+            onChange={(e) => setCoverageFilter(e.target.value as 'all' | CoverageLevel)}
+            aria-label="فیلتر پوشش محتوا"
+            className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+          >
+            <option value="all">همه وضعیت‌های پوشش</option>
+            <option value="strong">پوشش قوی</option>
+            <option value="medium">پوشش متوسط</option>
+            <option value="warning">نیاز به تکمیل</option>
+          </select>
         </div>
-        <select
-          value={coverageFilter}
-          onChange={(e) => setCoverageFilter(e.target.value as 'all' | CoverageLevel)}
-          aria-label="فیلتر پوشش محتوا"
-          className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-        >
-          <option value="all">همه وضعیت‌های پوشش</option>
-          <option value="strong">پوشش قوی</option>
-          <option value="medium">پوشش متوسط</option>
-          <option value="warning">نیاز به تکمیل</option>
-        </select>
+
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-warning-soft text-on-warning-soft text-[12px] font-bold shrink-0">
+          <Link2Off className="w-4 h-4 shrink-0" />
+          <span className="tabular-nums">
+            {formatNumber(missingInternalLinksTotal)} موضوع بدون لینک داخلی
+          </span>
+        </div>
       </section>
 
-      {isEmpty ? (
+      {filteredFolders.length === 0 ? (
         <section className="bg-surface border border-dashed border-border-strong rounded-2xl p-8 text-center flex flex-col items-center gap-3">
           <p className="text-[14px] font-medium text-text-primary">
             هیچ پوشه یا خوشه‌ای با فیلتر انتخاب‌شده یافت نشد.
@@ -239,144 +275,334 @@ export default function ClustersPage() {
           </button>
         </section>
       ) : (
-        <section className="flex flex-col gap-4">
-          {filteredFolders.map((folder) => {
-            const toneClass =
-              folder.coverageLevel === 'strong'
-                ? 'text-on-geo-teal-soft'
-                : folder.coverageLevel === 'warning'
-                  ? 'text-on-warning-soft'
-                  : 'text-primary';
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Folder Selector + Selected Detail Panel (4 cols) */}
+          <aside className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-20 min-w-0">
+            <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-2">
+              <h2 className="font-bold text-[14px] text-text-primary px-1 pb-1">
+                پوشه‌های موضوعی ({formatNumber(filteredFolders.length)})
+              </h2>
+              {filteredFolders.map((folder) => {
+                const isSelected = activeFolder?.id === folder.id;
+                const noLinkCount = folder.items.filter((it) => !it.targetUrl).length;
+                return (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    onClick={() => setSelectedFolderId(folder.id)}
+                    className={`w-full text-right p-3.5 rounded-xl border transition-colors flex flex-col gap-1 cursor-pointer ${
+                      isSelected
+                        ? 'bg-primary-soft/75 border-primary'
+                        : 'bg-canvas border-border hover:border-border-strong'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[14px] text-text-primary truncate flex items-center gap-2">
+                        <FolderOpen
+                          className={`w-4 h-4 shrink-0 ${
+                            isSelected ? 'text-primary' : 'text-text-secondary'
+                          }`}
+                        />
+                        {folder.title}
+                      </span>
+                      <span
+                        className={`text-[11px] font-bold shrink-0 ${
+                          folder.coverageLevel === 'strong'
+                            ? 'text-on-geo-teal-soft'
+                            : folder.coverageLevel === 'warning'
+                              ? 'text-on-warning-soft'
+                              : 'text-primary'
+                        }`}
+                      >
+                        {folder.coverageLabel}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary tabular-nums">
+                      {formatNumber(folder.items.length)} عنوان
+                      {noLinkCount > 0 ? ` · ${formatNumber(noLinkCount)} بدون لینک داخلی` : ' · لینک‌دهی کامل'}
+                    </p>
+                  </button>
+                );
+              })}
+            </section>
 
-            return (
-              <article
-                key={folder.id}
-                className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-border">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
-                      <FolderOpen className="w-5 h-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-bold text-[16px] text-text-primary">{folder.title}</h2>
-                        <span className={`text-[12px] font-medium ${toneClass}`}>
-                          · {folder.coverageLabel}
-                        </span>
-                      </div>
-                      <p className="text-[12px] text-text-muted mt-0.5 tabular-nums">
-                        {folder.parentCategory} · {formatNumber(folder.keywordsCount)} کلیدواژه ·{' '}
-                        {formatNumber(folder.pagesCount)} صفحه
+            {/* Selected Folder Detail Card */}
+            {activeFolder && (() => {
+              const publishedCount = activeFolder.items.filter((it) => it.status === 'published').length;
+              const noLinkCount = activeFolder.items.filter((it) => !it.targetUrl).length;
+              const progressPct =
+                activeFolder.items.length > 0
+                  ? Math.round((publishedCount / activeFolder.items.length) * 100)
+                  : 0;
+              return (
+                <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] text-text-muted">{activeFolder.parentCategory}</span>
+                      <h3 className="font-bold text-[16px] text-text-primary">{activeFolder.title}</h3>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditFolder(activeFolder)}
+                        title={`ویرایش پوشه ${activeFolder.title}`}
+                        aria-label={`ویرایش پوشه ${activeFolder.title}`}
+                        className="p-1.5 rounded-lg border border-border bg-canvas text-text-secondary hover:text-primary cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingFolder(activeFolder)}
+                        title={`حذف پوشه ${activeFolder.title}`}
+                        aria-label={`حذف پوشه ${activeFolder.title}`}
+                        className="p-1.5 rounded-lg border border-border bg-canvas text-error hover:bg-error-soft cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-[13px] text-text-secondary leading-relaxed">
+                    {activeFolder.summary}
+                  </p>
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <div className="flex justify-between text-[12px] tabular-nums">
+                      <span className="text-text-secondary">پیشرفت انتشار پوشه</span>
+                      <span className="font-bold text-on-geo-teal-soft">
+                        {toPersianDigits(progressPct)}٪
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-surface-subtle overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-geo-teal transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[12px] pt-1">
+                    <div className="p-2.5 rounded-xl bg-canvas border border-border">
+                      <p className="text-text-muted">کلیدواژه‌ها</p>
+                      <p className="font-bold text-[15px] text-text-primary tabular-nums">
+                        {formatNumber(activeFolder.keywordsCount)}
                       </p>
-                      <p className="text-[13px] text-text-secondary mt-1.5 leading-relaxed">
-                        {folder.summary}
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-canvas border border-border">
+                      <p className="text-text-muted">بدون لینک داخلی</p>
+                      <p className="font-bold text-[15px] text-on-warning-soft tabular-nums">
+                        {formatNumber(noLinkCount)}
                       </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => openAddItem(activeFolder.id)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>افزودن عنوان به این پوشه</span>
+                  </button>
+                </section>
+              );
+            })()}
+          </aside>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {/* Visual RTL Tree Canvas (8 cols) */}
+          <section className="lg:col-span-8 flex flex-col gap-5 min-w-0">
+            {activeFolder && (() => {
+              const pillarItems = activeFolder.items.filter((it) => it.type === 'pillar');
+              const clusterItems = activeFolder.items.filter((it) => it.type === 'cluster');
+              const rootItem = pillarItems[0] ?? null;
+              const branchItems = rootItem ? [...pillarItems.slice(1), ...clusterItems] : activeFolder.items;
+
+              return (
+                <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
+                    <div>
+                      <h2 className="font-bold text-[17px] text-text-primary">
+                        نقشه درختی پوشه «{activeFolder.title}»
+                      </h2>
+                      <p className="text-[12px] text-text-secondary mt-0.5">
+                        صفحه اصلی موضوعی در بالا و مقالات زیرمجموعه متصل به آن در شاخه‌های پایین
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => openAddItem(folder.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-soft text-on-primary-soft hover:bg-primary hover:text-on-primary text-[12px] font-medium transition-colors cursor-pointer"
+                      onClick={() => openAddItem(activeFolder.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-soft text-on-primary-soft hover:bg-primary hover:text-on-primary text-[12px] font-bold transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>افزودن عنوان</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditFolder(folder)}
-                      aria-label={`ویرایش پوشه ${folder.title}`}
-                      className="p-1.5 rounded-lg border border-border bg-canvas hover:bg-surface-subtle text-text-secondary cursor-pointer"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingFolder(folder)}
-                      aria-label={`حذف پوشه ${folder.title}`}
-                      className="p-1.5 rounded-lg border border-border bg-canvas hover:bg-error-soft text-text-secondary hover:text-error cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
+                      <span>افزودن مقاله زیرمجموعه</span>
                     </button>
                   </div>
-                </div>
 
-                {/* Sub Items (Pillar & Cluster) */}
-                {folder.items.length === 0 ? (
-                  <p className="text-[13px] text-text-muted bg-canvas rounded-xl p-4 text-center">
-                    هنوز عنوانی در این پوشه ثبت نشده است.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {folder.items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="p-3.5 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                            <span className="font-bold text-text-primary">{item.title}</span>
-                            <span className="text-[11px] text-text-muted">
-                              ({item.type === 'pillar' ? 'صفحه ستونی' : 'مقاله زیرمجموعه'})
-                            </span>
+                  {activeFolder.items.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center text-[13px] text-text-secondary">
+                      هنوز عنوانی در این پوشه ثبت نشده است. با دکمه بالا اولین صفحه اصلی موضوعی را اضافه کنید.
+                    </div>
+                  ) : (
+                    <div className="flex flex-col">
+                      {/* Root Pillar Node */}
+                      {rootItem && (() => {
+                        const meta = getStatusMeta(rootItem.status);
+                        const StatusIcon = meta.icon;
+                        return (
+                          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-primary-soft via-surface to-surface border-2 border-primary flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                                <span className="text-primary">صفحه اصلی موضوعی</span>
+                                <span className="text-text-muted">·</span>
+                                <span className={`inline-flex items-center gap-1 ${meta.textClass}`}>
+                                  <StatusIcon className="w-3.5 h-3.5" />
+                                  {meta.label}
+                                </span>
+                                {!rootItem.targetUrl && (
+                                  <>
+                                    <span className="text-text-muted">·</span>
+                                    <span className="text-on-warning-soft">بدون لینک داخلی</span>
+                                  </>
+                                )}
+                              </div>
+                              <h3 className="font-bold text-[16px] text-text-primary mt-1">
+                                {rootItem.title}
+                              </h3>
+                              {rootItem.targetUrl && (
+                                <p className="text-[11px] text-text-muted mt-0.5 truncate" dir="ltr">
+                                  {rootItem.targetUrl}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenInStudio(activeFolder, rootItem.title)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-[12px] font-bold cursor-pointer"
+                              >
+                                <FileEdit className="w-3.5 h-3.5" />
+                                <span>استودیو</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditItem(activeFolder.id, rootItem)}
+                                title="ویرایش"
+                                aria-label={`ویرایش ${rootItem.title}`}
+                                className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-primary cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeletingItem({ folderId: activeFolder.id, item: rootItem })
+                                }
+                                title="حذف"
+                                aria-label={`حذف ${rootItem.title}`}
+                                className="p-1.5 rounded-lg border border-border bg-surface text-error hover:bg-error-soft cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                          <p className="text-[12px] text-text-secondary mt-0.5">
-                            وضعیت:{' '}
-                            <span
-                              className={
-                                item.status === 'published'
-                                  ? 'text-on-geo-teal-soft font-medium'
-                                  : item.status === 'needs-content'
-                                    ? 'text-on-warning-soft font-medium'
-                                    : 'text-text-secondary'
-                              }
-                            >
-                              {item.status === 'published'
-                                ? 'منتشرشده'
-                                : item.status === 'needs-content'
-                                  ? 'نیاز به تولید محتوا'
-                                  : 'پیش‌نویس'}
-                            </span>
-                            {item.targetUrl ? ` · ${item.targetUrl}` : ''}
-                          </p>
-                        </div>
+                        );
+                      })()}
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenInStudio(folder, item.title)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-primary text-[12px] font-medium text-primary cursor-pointer"
-                          >
-                            <FileEdit className="w-3.5 h-3.5" />
-                            <span>باز کردن در استودیو</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditItem(folder.id, item)}
-                            aria-label={`ویرایش ${item.title}`}
-                            className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-primary cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingItem({ folderId: folder.id, item })}
-                            aria-label={`حذف ${item.title}`}
-                            className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-error cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                      {/* RTL Connecting Branches for Sub-Articles */}
+                      {branchItems.length > 0 && (
+                        <div className="relative mr-5 sm:mr-8 pt-4 flex flex-col gap-3">
+                          {/* Vertical trunk line on the right (RTL start side) */}
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-0 top-0 bottom-6 w-px bg-primary/40"
+                          />
+                          {branchItems.map((item) => {
+                            const meta = getStatusMeta(item.status);
+                            const StatusIcon = meta.icon;
+                            return (
+                              <div key={item.id} className="relative pr-6 sm:pr-8">
+                                {/* Horizontal connector */}
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute right-0 top-1/2 w-5 sm:w-7 h-px bg-primary/40"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute right-[-3.5px] top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-primary"
+                                />
+                                <div className="p-4 rounded-xl bg-canvas border border-border hover:border-border-strong transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                                      <span className="text-violet">
+                                        {item.type === 'pillar'
+                                          ? 'صفحه اصلی موضوعی'
+                                          : 'مقاله زیرمجموعه'}
+                                      </span>
+                                      <span className="text-text-muted">·</span>
+                                      <span className={`inline-flex items-center gap-1 ${meta.textClass}`}>
+                                        <StatusIcon className="w-3.5 h-3.5" />
+                                        {meta.label}
+                                      </span>
+                                      {!item.targetUrl && (
+                                        <>
+                                          <span className="text-text-muted">·</span>
+                                          <span className="text-on-warning-soft inline-flex items-center gap-1">
+                                            <Link2Off className="w-3 h-3" />
+                                            بدون لینک داخلی
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                    <h4 className="font-bold text-[14px] text-text-primary mt-1">
+                                      {item.title}
+                                    </h4>
+                                    {item.targetUrl && (
+                                      <p className="text-[11px] text-text-muted mt-0.5 truncate" dir="ltr">
+                                        {item.targetUrl}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenInStudio(activeFolder, item.title)}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-primary text-[12px] font-medium text-primary cursor-pointer"
+                                    >
+                                      <FileEdit className="w-3.5 h-3.5" />
+                                      <span>باز کردن در استودیو</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditItem(activeFolder.id, item)}
+                                      title="ویرایش"
+                                      aria-label={`ویرایش ${item.title}`}
+                                      className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-primary cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDeletingItem({ folderId: activeFolder.id, item })
+                                      }
+                                      title="حذف"
+                                      aria-label={`حذف ${item.title}`}
+                                      className="p-1.5 rounded-lg border border-border bg-surface text-error hover:bg-error-soft cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </section>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </section>
+        </div>
       )}
 
       {/* Folder Add / Edit Modal */}
@@ -453,7 +679,7 @@ export default function ClustersPage() {
             </label>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-text-primary">توضیح و هدف خوشه</span>
+            <span className="text-[12px] font-medium text-text-primary">توضیح و هدف پوشه</span>
             <textarea
               rows={2}
               value={folderForm.summary}
@@ -483,7 +709,7 @@ export default function ClustersPage() {
       <Modal
         open={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
-        title={editingItem ? 'ویرایش عنوان خوشه' : 'افزودن عنوان جدید به پوشه'}
+        title={editingItem ? 'ویرایش عنوان موضوعی' : 'افزودن عنوان جدید به پوشه'}
       >
         <form onSubmit={handleSaveItem} className="flex flex-col gap-3.5">
           <label className="flex flex-col gap-1">
@@ -508,8 +734,8 @@ export default function ClustersPage() {
                 }
                 className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
               >
-                <option value="pillar">صفحه ستونی (Pillar)</option>
-                <option value="cluster">مقاله زیرمجموعه (Cluster)</option>
+                <option value="pillar">صفحه اصلی موضوعی</option>
+                <option value="cluster">مقاله زیرمجموعه</option>
               </select>
             </label>
             <label className="flex flex-col gap-1">
@@ -571,7 +797,7 @@ export default function ClustersPage() {
         onConfirm={() =>
           deletingItem && deleteTopicItem(deletingItem.folderId, deletingItem.item.id)
         }
-        title="تأیید حذف عنوان خوشه"
+        title="تأیید حذف عنوان موضوعی"
         itemLabel={deletingItem?.item.title ?? ''}
       />
     </AppShell>

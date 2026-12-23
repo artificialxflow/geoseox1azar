@@ -102,7 +102,7 @@ export default function RegisterPage() {
           }}
           className="w-full py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-medium text-text-primary cursor-pointer"
         >
-          مشاهده مستقیم با حساب دمو
+          ورود سریع با حساب دمو مدیر کل (لپ‌تاپ‌مارکت)
         </button>
 
         <p className="text-center text-[13px] text-text-secondary">

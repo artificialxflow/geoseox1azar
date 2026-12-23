@@ -119,7 +119,7 @@ export default function SetupPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-bold text-[17px] text-text-primary">
-              گام ۲: ساخت و ویرایش کتابچه برند (Brand Book)
+              گام ۲: ساخت و ویرایش کتابچه برند
             </h2>
             <p className="text-[13px] text-text-secondary mt-0.5">
               اطلاعات زیر در تمام پیش‌نویس‌های استودیوی تولید محتوا لحاظ می‌شوند.

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { INITIAL_SEED_STATE } from '@/data/seed';
+import { DEMO_ADMIN_USER, INITIAL_SEED_STATE } from '@/data/seed';
 import type {
   AdminCustomer,
   AppState,
@@ -100,9 +100,14 @@ export interface AppContextValue {
 
   // Admin Team
   addTeamMember: (member: Omit<TeamMember, 'id' | 'initials'>) => void;
-  updateTeamMember: (id: string, patch: Partial<Omit<TeamMember, 'id'>>) => void;
-  deleteTeamMember: (id: string) => void;
+  updateTeamMember: (
+    id: string,
+    patch: Partial<Omit<TeamMember, 'id'>>
+  ) => { ok: boolean; error?: string };
+  deleteTeamMember: (id: string) => { ok: boolean; error?: string };
 }
+
+export const LAST_ADMIN_ERROR = 'حداقل یک مدیر کل فعال باید در سیستم باقی بماند.';
 
 const AppContext = createContext<AppContextValue | null>(null);
 
@@ -182,11 +187,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Auth
   const login = useCallback(
     (email: string, fullName?: string) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const matchedAdmin = state.team.find(
+        (tm) =>
+          tm.email.trim().toLowerCase() === normalizedEmail &&
+          tm.accessLevel === 'مدیر کل' &&
+          tm.isActive
+      );
       const user: AuthUser = {
         id: makeId('usr'),
-        fullName: fullName?.trim() || email.split('@')[0] || 'کاربر جئوسئوایکس',
+        fullName:
+          fullName?.trim() ||
+          matchedAdmin?.name ||
+          email.split('@')[0] ||
+          'کاربر جئوسئوایکس',
         email: email.trim(),
-        role: 'ADMIN',
+        role: matchedAdmin ? 'ADMIN' : 'USER',
       };
       setState((prev) => ({
         ...prev,
@@ -195,7 +211,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       notify(`خوش آمدید، ${user.fullName}.`);
     },
-    [notify, pushActivity]
+    [notify, pushActivity, state.team]
   );
 
   const register = useCallback(
@@ -219,9 +235,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const loginDemo = useCallback(() => {
     setState((prev) => ({
       ...prev,
-      authUser: INITIAL_SEED_STATE.authUser,
+      authUser: DEMO_ADMIN_USER,
     }));
-    notify('ورود با حساب دمو (علی محمدی) انجام شد.');
+    notify('ورود با حساب دمو مدیر کل (علی محمدی) انجام شد.');
   }, [notify]);
 
   const logout = useCallback(() => {
@@ -480,7 +496,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           platform:
             prev.publishSettings.connectionType === 'wordpress'
               ? 'وردپرس و ووکامرس'
-              : 'رابط برنامه‌نویسی اختصاصی (API)',
+              : 'درگاه اتصال اختصاصی',
           scheduledDateJalali: todayKey,
           scheduledTime: scheduledTime || prev.publishSettings.scheduleSlots[0] || '20:00',
           status: 'ready',
@@ -512,7 +528,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         platform:
           prev.publishSettings.connectionType === 'wordpress'
             ? 'وردپرس و ووکامرس'
-            : 'رابط برنامه‌نویسی اختصاصی (API)',
+            : 'درگاه اتصال اختصاصی',
         scheduledDateJalali: todayKey,
         scheduledTime: 'همین لحظه',
         status: 'published',
@@ -784,6 +800,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateTeamMember = useCallback(
     (id: string, patch: Partial<Omit<TeamMember, 'id'>>) => {
+      const target = state.team.find((tm) => tm.id === id);
+      if (!target) {
+        return { ok: false, error: 'همکار مورد نظر یافت نشد.' };
+      }
+
+      const activeAdmins = state.team.filter(
+        (tm) => tm.accessLevel === 'مدیر کل' && tm.isActive
+      );
+      const isTargetActiveAdmin = target.accessLevel === 'مدیر کل' && target.isActive;
+      const nextLevel = patch.accessLevel ?? target.accessLevel;
+      const nextActive = patch.isActive ?? target.isActive;
+
+      if (
+        isTargetActiveAdmin &&
+        activeAdmins.length <= 1 &&
+        (nextLevel !== 'مدیر کل' || !nextActive)
+      ) {
+        notify(LAST_ADMIN_ERROR, 'error');
+        return { ok: false, error: LAST_ADMIN_ERROR };
+      }
+
       setState((prev) => ({
         ...prev,
         team: prev.team.map((tm) =>
@@ -795,21 +832,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             : tm
         ),
+        activities: pushActivity(prev, `ویرایش دسترسی یا اطلاعات «${patch.name ?? target.name}».`),
       }));
       notify('اطلاعات همکار ویرایش شد.');
+      return { ok: true };
     },
-    [notify]
+    [notify, pushActivity, state.team]
   );
 
   const deleteTeamMember = useCallback(
     (id: string) => {
+      const target = state.team.find((tm) => tm.id === id);
+      if (!target) {
+        return { ok: false, error: 'همکار مورد نظر یافت نشد.' };
+      }
+
+      const activeAdmins = state.team.filter(
+        (tm) => tm.accessLevel === 'مدیر کل' && tm.isActive
+      );
+      if (target.accessLevel === 'مدیر کل' && target.isActive && activeAdmins.length <= 1) {
+        notify(LAST_ADMIN_ERROR, 'error');
+        return { ok: false, error: LAST_ADMIN_ERROR };
+      }
+
       setState((prev) => ({
         ...prev,
         team: prev.team.filter((tm) => tm.id !== id),
+        activities: pushActivity(prev, `حذف همکار «${target.name}» از تیم.`),
       }));
       notify('همکار از تیم حذف شد.', 'info');
+      return { ok: true };
     },
-    [notify]
+    [notify, pushActivity, state.team]
   );
 
   const value = useMemo<AppContextValue>(

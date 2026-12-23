@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Plus,
   Pencil,
@@ -8,6 +9,12 @@ import {
   Search,
   UserPlus,
   Check,
+  ShieldAlert,
+  ArrowRight,
+  Users,
+  ShoppingBag,
+  UserCog,
+  AlertCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -34,9 +41,13 @@ const PLAN_PRICES: Record<SubscriptionPlan, number> = {
   آژانس: 11800000,
 };
 
+type AdminTab = 'customers' | 'orders' | 'team';
+
 export default function AdminPage() {
   const {
     state,
+    hydrated,
+    loginDemo,
     addCustomer,
     updateCustomer,
     deleteCustomer,
@@ -47,6 +58,9 @@ export default function AdminPage() {
     updateTeamMember,
     deleteTeamMember,
   } = useApp();
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('customers');
+  const [teamGuardError, setTeamGuardError] = useState<string | null>(null);
 
   // Customers state
   const [custSearch, setCustSearch] = useState('');
@@ -91,7 +105,6 @@ export default function AdminPage() {
     isActive: true,
   });
 
-  // Single computed filters
   const filteredCustomers = useMemo(() => {
     const q = custSearch.trim().toLowerCase();
     return state.customers.filter((c) => {
@@ -116,6 +129,70 @@ export default function AdminPage() {
     () => state.customers.reduce((sum, c) => sum + c.monthlyPriceToman, 0),
     [state.customers]
   );
+
+  const activeAdminsCount = useMemo(
+    () => state.team.filter((t) => t.accessLevel === 'مدیر کل' && t.isActive).length,
+    [state.team]
+  );
+
+  // Access Guard for /admin (UAT A-06)
+  const isAdmin = state.authUser?.role === 'ADMIN';
+
+  if (!hydrated) {
+    return (
+      <AppShell
+        title="پنل مدیریت مرکزی"
+        subtitle="در حال بررسی سطح دسترسی..."
+      >
+        <div className="max-w-xl mx-auto w-full my-10 bg-surface border border-border rounded-3xl p-8 card-elevated animate-pulse flex flex-col items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-surface-subtle" />
+          <div className="h-5 w-48 rounded-lg bg-surface-subtle" />
+          <div className="h-4 w-64 rounded-lg bg-surface-subtle" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <AppShell
+        title="پنل مدیریت مرکزی"
+        subtitle="دسترسی محدود به مدیر کل سیستم"
+      >
+        <section className="max-w-xl mx-auto w-full my-8 bg-surface border border-border rounded-3xl p-6 sm:p-8 card-elevated-lg flex flex-col items-center text-center gap-4">
+          <span className="w-14 h-14 rounded-2xl bg-error-soft text-error flex items-center justify-center">
+            <ShieldAlert className="w-7 h-7" />
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-bold text-[20px] text-text-primary">
+              دسترسی به پنل مدیریت مجاز نیست
+            </h2>
+            <p className="text-[14px] text-text-secondary leading-relaxed">
+              {state.authUser
+                ? `شما با حساب «${state.authUser.fullName}» (نقش کاربر عادی) وارد شده‌اید. فقط حساب دارای نقش مدیر کل مجاز به مشاهده و مدیریت این بخش است.`
+                : 'برای ورود به پنل مدیریت مشتریان، سفارش‌ها و سطوح دسترسی، ابتدا باید با حساب مدیر کل وارد شوید.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 w-full">
+            <button
+              type="button"
+              onClick={loginDemo}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
+            >
+              <span>ورود دمو به‌عنوان مدیر کل</span>
+            </button>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-medium text-text-primary transition-colors"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>بازگشت به داشبورد</span>
+            </Link>
+          </div>
+        </section>
+      </AppShell>
+    );
+  }
 
   // Customer handlers
   const openAddCustomer = () => {
@@ -208,6 +285,7 @@ export default function AdminPage() {
 
   // Team handlers
   const openAddTeam = () => {
+    setTeamGuardError(null);
     setEditingTeam(null);
     setTeamForm({
       name: '',
@@ -220,6 +298,7 @@ export default function AdminPage() {
   };
 
   const openEditTeam = (tm: TeamMember) => {
+    setTeamGuardError(null);
     setEditingTeam(tm);
     setTeamForm({
       name: tm.name,
@@ -242,11 +321,26 @@ export default function AdminPage() {
       isActive: teamForm.isActive,
     };
     if (editingTeam) {
-      updateTeamMember(editingTeam.id, payload);
+      const res = updateTeamMember(editingTeam.id, payload);
+      if (!res.ok) {
+        setTeamGuardError(res.error ?? 'امکان تغییر نقش آخرین مدیر کل فعال وجود ندارد.');
+        return;
+      }
     } else {
       addTeamMember(payload);
     }
+    setTeamGuardError(null);
     setTeamModalOpen(false);
+  };
+
+  const handleConfirmDeleteTeam = () => {
+    if (!deletingTeam) return;
+    const res = deleteTeamMember(deletingTeam.id);
+    if (!res.ok) {
+      setTeamGuardError(res.error ?? 'حداقل یک مدیر کل فعال باید در سیستم باقی بماند.');
+    } else {
+      setTeamGuardError(null);
+    }
   };
 
   const orderStatusLabel = (s: OrderStatus) => {
@@ -256,10 +350,16 @@ export default function AdminPage() {
     return 'در انتظار بررسی';
   };
 
+  const tabs: Array<{ id: AdminTab; label: string; count: number; icon: typeof Users }> = [
+    { id: 'customers', label: 'مشتریان و اشتراک‌ها', count: state.customers.length, icon: Users },
+    { id: 'orders', label: 'سفارش‌ها و پرداخت‌ها', count: state.orders.length, icon: ShoppingBag },
+    { id: 'team', label: 'همکاران و سطوح دسترسی', count: state.team.length, icon: UserCog },
+  ];
+
   return (
     <AppShell
       title="پنل مدیریت مرکزی"
-      subtitle="مدیریت کامل مشتریان و اشتراک‌ها، سفارش‌ها و پرداخت و همکاران"
+      subtitle="مدیریت متمرکز مشتریان، سفارش‌ها و سطوح دسترسی تیم"
     >
       {/* KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -282,266 +382,342 @@ export default function AdminPage() {
           </span>
         </div>
         <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1">
-          <span className="text-[12px] text-text-secondary">اعضای فعال تیم</span>
-          <span className="font-bold text-[24px] text-text-primary tabular-nums">
-            {formatNumber(state.team.filter((t) => t.isActive).length)}
+          <span className="text-[12px] text-text-secondary">مدیران کل فعال</span>
+          <span className="font-bold text-[24px] text-violet tabular-nums">
+            {formatNumber(activeAdminsCount)}
           </span>
+          <span className="text-[11px] text-text-muted">محافظت از حذف آخرین مدیر</span>
         </div>
       </section>
 
-      {/* Section 1: Customers CRUD */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-[17px] text-text-primary">
-              مشتریان و اشتراک‌ها ({formatNumber(filteredCustomers.length)})
-            </h2>
+      {/* Tabbed Admin Workspace */}
+      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
+        <div
+          className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-canvas border border-border"
+          role="tablist"
+          aria-label="بخش‌های پنل مدیریت"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setTeamGuardError(null);
+                }}
+                className={`flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-surface'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    active ? 'text-white/90' : 'text-text-muted'
+                  }`}
+                >
+                  ({formatNumber(tab.count)})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Inline Team Guard Banner */}
+        {teamGuardError && activeTab === 'team' && (
+          <div className="p-3.5 rounded-xl bg-error-soft border border-error/25 text-error text-[13px] font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{teamGuardError}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 sm:flex-initial">
+        )}
+
+        {/* TAB 1: Customers */}
+        {activeTab === 'customers' && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <div className="relative flex-1 sm:flex-initial sm:w-64">
+                  <Search className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={custSearch}
+                    onChange={(e) => setCustSearch(e.target.value)}
+                    placeholder="جست‌وجوی برند یا دامنه..."
+                    className="w-full pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={planFilter}
+                  onChange={(e) => setPlanFilter(e.target.value as 'all' | SubscriptionPlan)}
+                  aria-label="فیلتر پلن"
+                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                >
+                  <option value="all">همه پلن‌ها</option>
+                  <option value="رایگان">رایگان</option>
+                  <option value="پایه">پایه</option>
+                  <option value="حرفه‌ای">حرفه‌ای</option>
+                  <option value="آژانس">آژانس</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={openAddCustomer}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>افزودن مشتری</span>
+              </button>
+            </div>
+
+            {filteredCustomers.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center text-[13px] text-text-secondary">
+                مشتری‌ای با فیلتر انتخاب‌شده یافت نشد.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full text-right border-collapse min-w-[760px]">
+                  <thead className="bg-canvas border-b border-border text-[12px] text-text-secondary">
+                    <tr>
+                      <th className="px-4 py-3 font-bold">برند و دامنه</th>
+                      <th className="px-4 py-3 font-bold">پلن / مبلغ ماهانه</th>
+                      <th className="px-4 py-3 font-bold">مصرف</th>
+                      <th className="px-4 py-3 font-bold">وضعیت</th>
+                      <th className="px-4 py-3 font-bold">تاریخ تمدید (شمسی)</th>
+                      <th className="px-4 py-3 font-bold text-left">عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border bg-surface text-[13px]">
+                    {filteredCustomers.map((c) => (
+                      <tr key={c.id} className="hover:bg-canvas/60">
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-text-primary">{c.brand}</p>
+                          <p className="text-[11px] text-text-muted" dir="ltr">
+                            {c.domain} · {c.siteType}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          <p className="font-medium text-text-primary">{c.plan}</p>
+                          <p className="text-[11px] text-text-muted">
+                            {formatToman(c.monthlyPriceToman)}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-text-primary">
+                          {toPersianDigits(c.quotaUsed)} از {toPersianDigits(c.quotaTotal)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={
+                              c.status === 'فعال'
+                                ? 'text-on-geo-teal-soft font-bold'
+                                : c.status === 'معلق'
+                                  ? 'text-error font-bold'
+                                  : 'text-on-warning-soft font-bold'
+                            }
+                          >
+                            {c.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-text-secondary">
+                          {formatJalaliDisplay(c.renewalDateJalali)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditCustomer(c)}
+                              title={`ویرایش ${c.brand}`}
+                              aria-label={`ویرایش ${c.brand}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-[12px] font-medium text-text-primary hover:border-primary hover:text-primary cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>ویرایش</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingCust(c)}
+                              title={`حذف ${c.brand}`}
+                              aria-label={`حذف ${c.brand}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-[12px] font-medium text-error hover:bg-error-soft cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>حذف</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: Orders */}
+        {activeTab === 'orders' && (
+          <div className="flex flex-col gap-4">
+            <div className="relative sm:w-72">
               <Search className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
-                value={custSearch}
-                onChange={(e) => setCustSearch(e.target.value)}
-                placeholder="جست‌وجوی برند یا دامنه..."
-                className="w-full sm:w-52 pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="جست‌وجوی کد سفارش یا برند..."
+                className="w-full pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
               />
             </div>
-            <select
-              value={planFilter}
-              onChange={(e) => setPlanFilter(e.target.value as 'all' | SubscriptionPlan)}
-              aria-label="فیلتر پلن"
-              className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-            >
-              <option value="all">همه پلن‌ها</option>
-              <option value="رایگان">رایگان</option>
-              <option value="پایه">پایه</option>
-              <option value="حرفه‌ای">حرفه‌ای</option>
-              <option value="آژانس">آژانس</option>
-            </select>
-            <button
-              type="button"
-              onClick={openAddCustomer}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-medium cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              <span>افزودن مشتری</span>
-            </button>
-          </div>
-        </div>
 
-        {filteredCustomers.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-6 text-center text-[13px] text-text-secondary">
-            مشتری‌ای با فیلتر انتخاب‌شده یافت نشد.
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-right border-collapse min-w-[680px]">
-              <thead className="bg-canvas border-b border-border text-[12px] text-text-secondary">
-                <tr>
-                  <th className="px-4 py-3 font-medium">برند و دامنه</th>
-                  <th className="px-4 py-3 font-medium">پلن / مبلغ ماهانه</th>
-                  <th className="px-4 py-3 font-medium">مصرف</th>
-                  <th className="px-4 py-3 font-medium">وضعیت</th>
-                  <th className="px-4 py-3 font-medium">تمدید (شمسی)</th>
-                  <th className="px-4 py-3 font-medium text-left">عملیات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-surface text-[13px]">
-                {filteredCustomers.map((c) => (
-                  <tr key={c.id} className="hover:bg-canvas/50">
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-text-primary">{c.brand}</p>
-                      <p className="text-[11px] text-text-muted" dir="ltr">
-                        {c.domain} · {c.siteType}
+            {filteredOrders.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center text-[13px] text-text-secondary">
+                سفارشی با این جست‌وجو یافت نشد.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {filteredOrders.map((ord) => (
+                  <div
+                    key={ord.id}
+                    className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-[14px] text-text-primary">
+                        <span className="text-primary ml-2 tabular-nums" dir="ltr">
+                          {ord.code}
+                        </span>
+                        {ord.serviceName}
                       </p>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums">
-                      <p className="font-medium text-text-primary">{c.plan}</p>
-                      <p className="text-[11px] text-text-muted">
-                        {formatToman(c.monthlyPriceToman)}
+                      <p className="text-[12px] text-text-secondary mt-1 tabular-nums">
+                        {ord.brandName} · مبلغ پایه: {formatToman(ord.basePriceToman)} · تحویل:{' '}
+                        {formatJalaliDisplay(ord.dueDateJalali)} ·{' '}
+                        <span className="font-bold text-text-primary">
+                          {orderStatusLabel(ord.status)}
+                        </span>
                       </p>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-text-primary">
-                      {toPersianDigits(c.quotaUsed)} از {toPersianDigits(c.quotaTotal)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={
-                          c.status === 'فعال'
-                            ? 'text-on-geo-teal-soft font-medium'
-                            : c.status === 'معلق'
-                              ? 'text-error font-medium'
-                              : 'text-on-warning-soft font-medium'
-                        }
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {ord.status === 'pending' && (
+                        <button
+                          type="button"
+                          onClick={() => approveOrder(ord.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>تأیید سفارش</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEditOrder(ord)}
+                        title={`ویرایش سفارش ${ord.code}`}
+                        aria-label={`ویرایش سفارش ${ord.code}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-text-primary hover:border-primary hover:text-primary cursor-pointer"
                       >
-                        {c.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-text-secondary">
-                      {formatJalaliDisplay(c.renewalDateJalali)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditCustomer(c)}
-                          aria-label={`ویرایش ${c.brand}`}
-                          className="p-1.5 rounded-lg border border-border bg-canvas text-text-secondary hover:text-primary cursor-pointer"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingCust(c)}
-                          aria-label={`حذف ${c.brand}`}
-                          className="p-1.5 rounded-lg border border-border bg-canvas text-text-secondary hover:text-error cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>ویرایش</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingOrder(ord)}
+                        title={`حذف سفارش ${ord.code}`}
+                        aria-label={`حذف سفارش ${ord.code}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-error hover:bg-error-soft cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>حذف</span>
+                      </button>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
-      </section>
 
-      {/* Section 2: Orders CRUD */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="font-bold text-[17px] text-text-primary">
-            سفارش‌ها و پرداخت‌ها ({formatNumber(filteredOrders.length)})
-          </h2>
-          <div className="relative sm:w-64">
-            <Search className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={orderSearch}
-              onChange={(e) => setOrderSearch(e.target.value)}
-              placeholder="جست‌وجوی کد سفارش یا برند..."
-              className="w-full pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {filteredOrders.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-6 text-center text-[13px] text-text-secondary">
-            سفارشی با این جست‌وجو یافت نشد.
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {filteredOrders.map((ord) => (
-              <div
-                key={ord.id}
-                className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        {/* TAB 3: Team */}
+        {activeTab === 'team' && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] text-text-secondary">
+                برای امنیت سیستم، امکان حذف یا تنزل نقش آخرین مدیر کل فعال مسدود شده است.
+              </p>
+              <button
+                type="button"
+                onClick={openAddTeam}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
               >
-                <div className="min-w-0">
-                  <p className="font-bold text-[14px] text-text-primary">
-                    <span className="text-primary ml-2" dir="ltr">
-                      {ord.code}
-                    </span>
-                    {ord.serviceName}
-                  </p>
-                  <p className="text-[12px] text-text-secondary mt-1 tabular-nums">
-                    {ord.brandName} · مبلغ پایه: {formatToman(ord.basePriceToman)} · تحویل:{' '}
-                    {formatJalaliDisplay(ord.dueDateJalali)} · {orderStatusLabel(ord.status)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  {ord.status === 'pending' && (
-                    <button
-                      type="button"
-                      onClick={() => approveOrder(ord.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-geo-teal text-on-geo-teal text-[12px] font-medium cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>تأیید سفارش</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openEditOrder(ord)}
-                    aria-label={`ویرایش سفارش ${ord.code}`}
-                    className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-primary cursor-pointer"
+                <UserPlus className="w-4 h-4" />
+                <span>افزودن همکار</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {state.team.map((tm) => {
+                const isLastActiveAdmin =
+                  tm.accessLevel === 'مدیر کل' && tm.isActive && activeAdminsCount <= 1;
+                return (
+                  <div
+                    key={tm.id}
+                    className="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeletingOrder(ord)}
-                    aria-label={`حذف سفارش ${ord.code}`}
-                    className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-error cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-[13px] shrink-0 ${
+                          tm.accessLevel === 'مدیر کل'
+                            ? 'bg-violet-soft text-on-violet-soft'
+                            : 'bg-primary-soft text-on-primary-soft'
+                        }`}
+                      >
+                        {tm.initials}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-bold text-[14px] text-text-primary truncate">{tm.name}</p>
+                        <p className="text-[12px] text-text-secondary truncate">
+                          {tm.accessLevel} · {tm.isActive ? 'فعال' : 'غیرفعال'}
+                          {isLastActiveAdmin ? ' · تنها مدیر کل فعال' : ''}
+                        </p>
+                        <p className="text-[11px] text-text-muted truncate" dir="ltr">
+                          {tm.email}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditTeam(tm)}
+                        title={`ویرایش ${tm.name}`}
+                        aria-label={`ویرایش ${tm.name}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-text-primary hover:border-primary hover:text-primary cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>ویرایش</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingTeam(tm)}
+                        title={
+                          isLastActiveAdmin
+                            ? 'حداقل یک مدیر کل فعال باید در سیستم باقی بماند'
+                            : `حذف ${tm.name}`
+                        }
+                        aria-label={`حذف ${tm.name}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-error hover:bg-error-soft cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>حذف</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
-      </section>
-
-      {/* Section 3: Team CRUD */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-bold text-[17px] text-text-primary">
-            همکاران و سطوح دسترسی ({formatNumber(state.team.length)})
-          </h2>
-          <button
-            type="button"
-            onClick={openAddTeam}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-medium cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>افزودن همکار</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {state.team.map((tm) => (
-            <div
-              key={tm.id}
-              className="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 rounded-full bg-primary-soft text-on-primary-soft flex items-center justify-center font-bold text-[13px] shrink-0">
-                  {tm.initials}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-bold text-[14px] text-text-primary truncate">{tm.name}</p>
-                  <p className="text-[12px] text-text-secondary truncate">
-                    {tm.accessLevel} · {tm.isActive ? 'فعال' : 'غیرفعال'}
-                  </p>
-                  <p className="text-[11px] text-text-muted truncate" dir="ltr">
-                    {tm.email}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditTeam(tm)}
-                  aria-label={`ویرایش ${tm.name}`}
-                  className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-primary cursor-pointer"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeletingTeam(tm)}
-                  aria-label={`حذف ${tm.name}`}
-                  className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-error cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* Customer Modal */}
@@ -734,10 +910,19 @@ export default function AdminPage() {
       {/* Team Modal */}
       <Modal
         open={teamModalOpen}
-        onClose={() => setTeamModalOpen(false)}
+        onClose={() => {
+          setTeamModalOpen(false);
+          setTeamGuardError(null);
+        }}
         title={editingTeam ? 'ویرایش همکار' : 'افزودن همکار جدید'}
       >
         <form onSubmit={handleSaveTeam} className="flex flex-col gap-3.5">
+          {teamGuardError && (
+            <div className="p-3 rounded-xl bg-error-soft border border-error/25 text-error text-[12px] font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{teamGuardError}</span>
+            </div>
+          )}
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-text-primary">نام و نام خانوادگی</span>
             <input
@@ -773,9 +958,10 @@ export default function AdminPage() {
               <span className="text-[12px] font-medium text-text-primary">سطح دسترسی</span>
               <select
                 value={teamForm.accessLevel}
-                onChange={(e) =>
-                  setTeamForm({ ...teamForm, accessLevel: e.target.value as TeamAccessLevel })
-                }
+                onChange={(e) => {
+                  setTeamGuardError(null);
+                  setTeamForm({ ...teamForm, accessLevel: e.target.value as TeamAccessLevel });
+                }}
                 className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px]"
               >
                 <option value="مدیر کل">مدیر کل</option>
@@ -788,7 +974,10 @@ export default function AdminPage() {
               <input
                 type="checkbox"
                 checked={teamForm.isActive}
-                onChange={(e) => setTeamForm({ ...teamForm, isActive: e.target.checked })}
+                onChange={(e) => {
+                  setTeamGuardError(null);
+                  setTeamForm({ ...teamForm, isActive: e.target.checked });
+                }}
                 className="w-4 h-4 accent-geo-teal"
               />
               <span>فعال</span>
@@ -797,7 +986,10 @@ export default function AdminPage() {
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <button
               type="button"
-              onClick={() => setTeamModalOpen(false)}
+              onClick={() => {
+                setTeamModalOpen(false);
+                setTeamGuardError(null);
+              }}
               className="px-4 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-secondary cursor-pointer"
             >
               انصراف
@@ -829,7 +1021,7 @@ export default function AdminPage() {
       <ConfirmDeleteModal
         open={Boolean(deletingTeam)}
         onClose={() => setDeletingTeam(null)}
-        onConfirm={() => deletingTeam && deleteTeamMember(deletingTeam.id)}
+        onConfirm={handleConfirmDeleteTeam}
         title="تأیید حذف همکار"
         itemLabel={deletingTeam?.name ?? ''}
       />

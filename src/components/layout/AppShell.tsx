@@ -56,7 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/setup', label: 'نوع سایت و کتابچه برند', stepLabel: 'گام ۱ و ۲', icon: SlidersHorizontal },
       { href: '/keywords', label: 'کلیدواژه و سرچ کنسول', stepLabel: 'گام ۳', icon: SearchCheck },
       { href: '/clusters', label: 'درخت موضوعی و پوشه‌ها', stepLabel: 'گام ۴', icon: FolderTree },
-      { href: '/studio', label: 'استودیوی محتوا و GEO', stepLabel: 'گام ۵', icon: FileEdit },
+      { href: '/studio', label: 'استودیوی تولید محتوا', stepLabel: 'گام ۵', icon: FileEdit },
       { href: '/publishing', label: 'انتشار و کانال‌های ایرانی', stepLabel: 'گام ۶', icon: Send },
     ],
   },

@@ -17,7 +17,15 @@ export const JALALI_MONTH_NAMES = [
   'اسفند',
 ] as const;
 
-export const JALALI_WEEKDAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] as const;
+export const JALALI_WEEKDAYS = [
+  'شنبه',
+  '۱شنبه',
+  '۲شنبه',
+  '۳شنبه',
+  '۴شنبه',
+  '۵شنبه',
+  'جمعه',
+] as const;
 export const JALALI_WEEKDAYS_FULL = [
   'شنبه',
   'یک‌شنبه',

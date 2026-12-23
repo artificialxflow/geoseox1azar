@@ -93,10 +93,10 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={handleDemo}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-geo-teal/40 bg-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-on-geo-teal-soft text-[13px] font-medium transition-colors cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-geo-teal/40 bg-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-on-geo-teal-soft text-[13px] font-bold transition-colors cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
-          <span>ورود سریع با حساب دمو (لپ‌تاپ‌مارکت)</span>
+          <span>ورود سریع با حساب دمو مدیر کل (لپ‌تاپ‌مارکت)</span>
         </button>
 
         <p className="text-center text-[13px] text-text-secondary">

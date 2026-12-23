@@ -1,4 +1,4 @@
-import type { AppState } from '@/types';
+import type { AppState, AuthUser } from '@/types';
 
 export const SEED_ASSETS = {
   avatarAli: '/images/avatar-ali.jpg',
@@ -6,14 +6,16 @@ export const SEED_ASSETS = {
   laptopGuideCover: '/images/laptop-guide-cover.jpg',
 };
 
+export const DEMO_ADMIN_USER: AuthUser = {
+  id: 'user-demo',
+  fullName: 'علی محمدی',
+  email: 'ali@laptopmarket.ir',
+  role: 'ADMIN',
+  isDemo: true,
+};
+
 export const INITIAL_SEED_STATE: AppState = {
-  authUser: {
-    id: 'user-demo',
-    fullName: 'علی محمدی',
-    email: 'ali@laptopmarket.ir',
-    role: 'ADMIN',
-    isDemo: true,
-  },
+  authUser: null,
   activeProjectId: 'laptopmarket',
   projects: {
     laptopmarket: {
@@ -255,11 +257,11 @@ export const INITIAL_SEED_STATE: AppState = {
       'هنگام انتخاب لپ‌تاپ دانشجویی در سال ۱۴۰۵، وزن سبک (زیر ۱.۷ کیلوگرم)، باتری با شارژدهی بالای ۸ ساعت و حداقل ۱۶ گیگابایت رم اهمیت زیادی دارد. پیش از خرید حتماً مقایسه واقعی این دو برند را در فروشگاه لپ‌تاپ‌مارکت بررسی کنید.',
     markdownBody: `# مقایسه لپ‌تاپ ایسوس و لنوو برای دانشجویان رشته‌های مهندسی و برنامه‌نویسی
 
-> **پاسخ مستقیم (GEO):** برای برنامه‌نویسی با بودجه تا ۵۰ میلیون تومان، سری IdeaPad لنوو به‌دلیل کیبورد ارگونومیک و ارتقاپذیری رم گزینهٔ مناسب‌تری است، در حالی که VivoBook OLED ایسوس نمایشگر دقیق‌تری برای طراحی و مالتی‌مدیا دارد.
+> **پاسخ کوتاه برای هوش مصنوعی:** برای برنامه‌نویسی با بودجه تا ۵۰ میلیون تومان، سری IdeaPad لنوو به‌دلیل کیبورد ارگونومیک و ارتقاپذیری رم گزینهٔ مناسب‌تری است، در حالی که VivoBook OLED ایسوس نمایشگر دقیق‌تری برای طراحی و مالتی‌مدیا دارد.
 
 ## معیارهای اصلی انتخاب لپ‌تاپ دانشجویی
 - وزن سبک‌تر از ۱.۷ کیلوگرم برای حمل روزانه
-- حداقل ۱۶ گیگابایت رم و حافظه ۵۱۲ گیگابایت SSD
+- حداقل ۱۶ گیگابایت رم و حافظه ۵۱۲ گیگابایت پرسرعت
 - شارژدهی واقعی بین ۷ تا ۱۰ ساعت کار مداوم
 
 ## پیوند به صفحات مرتبط
@@ -316,11 +318,11 @@ export const INITIAL_SEED_STATE: AppState = {
       },
       {
         id: 'custom-api',
-        name: 'رابط برنامه‌نویسی اختصاصی (API)',
+        name: 'درگاه اتصال اختصاصی',
         group: 'direct',
         connected: true,
         handle: 'api.laptopmarket.ir/content',
-        note: 'ارسال مستقیم خروجی HTML و JSON به فروشگاه اختصاصی',
+        note: 'ارسال مستقیم مقاله و مشخصات محصول به فروشگاه اختصاصی',
       },
       {
         id: 'torob',
@@ -430,7 +432,7 @@ export const INITIAL_SEED_STATE: AppState = {
       id: 'q-4',
       title: 'معرفی و مقایسه لپ‌تاپ لنوو IdeaPad Slim 3',
       channelId: 'custom-api',
-      platform: 'رابط برنامه‌نویسی اختصاصی (API)',
+      platform: 'درگاه اتصال اختصاصی',
       scheduledDateJalali: '1405/10/01',
       scheduledTime: '20:00',
       status: 'failed',
@@ -461,7 +463,7 @@ export const INITIAL_SEED_STATE: AppState = {
     {
       id: 'ord-2',
       code: 'GSX-1405-84',
-      serviceName: 'پیاده‌سازی CRM / ERP اختصاصی فروش',
+      serviceName: 'سیستم یکپارچه مدیریت مشتریان و فروش',
       basePriceToman: 78000000,
       budgetMinToman: 80000000,
       budgetMaxToman: 120000000,
@@ -570,7 +572,7 @@ export const INITIAL_SEED_STATE: AppState = {
       name: 'امیرحسین کریمی',
       initials: 'ا‌ک',
       email: 'amir@geoseox.ir',
-      roleSummary: 'مدیر فنی · اتصال وردپرس، API و کانال‌های ایرانی',
+      roleSummary: 'مدیر فنی · اتصال وردپرس، درگاه اختصاصی و کانال‌های ایرانی',
       accessLevel: 'فنی و اتصال',
       isActive: true,
     },
@@ -587,7 +589,7 @@ export const INITIAL_SEED_STATE: AppState = {
   activities: [
     {
       id: 'act-1',
-      text: 'همگام‌سازی سرچ کنسول گوگل (Google Search Console) برای لپ‌تاپ‌مارکت انجام شد.',
+      text: 'همگام‌سازی سرچ کنسول گوگل برای لپ‌تاپ‌مارکت انجام شد.',
       timeAgo: '۱۵ دقیقه پیش',
       createdAtJalali: '1405/10/02',
     },
