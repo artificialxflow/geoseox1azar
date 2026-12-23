@@ -1,0 +1,6 @@
+{
+  "name": "GeoSEOx — جئوسئو‌ایکس",
+  "description": "پلتفرم هوشمند سئو و دیده‌شدن در هوش مصنوعی (GEO) با حافظه هوشمند سایت، درخت موضوعی، کتابچه برند و انتشار خودکار.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
